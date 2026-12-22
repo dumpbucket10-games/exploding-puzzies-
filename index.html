@@ -1,0 +1,300 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exploding Puzzies</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;background:#171326;color:#fffaf2;
+ font-family:Arial,sans-serif;display:flex;justify-content:center;
+ align-items:center;padding:24px
+}
+.container{width:100%;max-width:650px}
+header{text-align:center;margin-bottom:35px}
+h1{font-size:clamp(35px,8vw,60px);margin:0;color:#ff6fae}
+h1 span{color:#ffd166}
+.subtitle{color:#bcb3ce}
+.card{
+ background:#28213d;padding:28px;border-radius:20px;
+ border:1px solid #49405b;margin-bottom:20px
+}
+h2{margin-top:0}
+label{display:block;margin:16px 0 7px;font-size:13px}
+input{
+ width:100%;padding:14px;border-radius:10px;
+ border:1px solid #514762;background:#171326;
+ color:white;font-size:16px
+}
+button{
+ width:100%;padding:14px;border:0;border-radius:10px;
+ margin-top:12px;background:#ffd166;color:#24182e;
+ font-weight:bold;font-size:15px;cursor:pointer
+}
+button.secondary{background:#493858;color:white}
+button:disabled{opacity:.5;cursor:wait}
+#status{min-height:22px;text-align:center;color:#76e4df;font-size:13px}
+#lobby{display:none}
+.room-code{
+ font-size:32px;letter-spacing:7px;color:#ffd166;
+ text-align:center;font-weight:bold;margin:20px 0
+}
+.player{
+ background:#39304d;padding:13px;border-radius:10px;
+ margin:8px 0;display:flex;justify-content:space-between
+}
+.host{color:#ffd166;font-size:11px}
+.small{color:#bcb3ce;font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+ <h1>💥 EXPLODING <span>PUZZIES</span></h1>
+ <p class="subtitle">Gather your friends. Prepare for chaos.</p>
+</header>
+
+<section class="card" id="home">
+ <h2>🎮 Enter the game</h2>
+
+ <label for="name">Your player name</label>
+ <input id="name" maxlength="20" placeholder="Enter your name">
+
+ <button id="create">✨ Create private room</button>
+
+ <p style="text-align:center;color:#aaa">— OR JOIN FRIENDS —</p>
+
+ <label for="code">Room invitation code</label>
+ <input id="code" maxlength="6" placeholder="ABC123">
+
+ <button class="secondary" id="join">Join room →</button>
+ <p id="status">Connecting...</p>
+ <p class="small">No account or password required.</p>
+</section>
+
+<section class="card" id="lobby">
+ <h2>🎉 Your game lobby</h2>
+ <p class="small">Share this code with your friends</p>
+ <div class="room-code" id="roomCode">------</div>
+ <button id="copy">Copy invitation code</button>
+
+ <h3>Players in the room</h3>
+ <div id="players"></div>
+ <p class="small" id="count"></p>
+ <button class="secondary" id="back">Leave lobby view</button>
+</section>
+</div>
+
+<script>
+const SUPABASE_URL =
+ "https://qoomgwlregkvpknwdmfk.supabase.co";
+
+const SUPABASE_KEY =
+ "sb_publishable_qT2qhr_CIijnsBX_TszMlA_4cnomtV8";
+
+const db = window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY
+);
+
+let currentRoomId = null;
+let currentRoomCode = null;
+let currentUser = null;
+let channel = null;
+
+const $ = id => document.getElementById(id);
+
+function status(message, error=false){
+ $("status").textContent = message;
+ $("status").style.color = error ? "#ff8b8b" : "#76e4df";
+}
+
+async function login(){
+ const {data,error} = await db.auth.getSession();
+ if(error) throw error;
+
+ if(data.session){
+  currentUser = data.session.user;
+  return;
+ }
+
+ const result = await db.auth.signInAnonymously();
+ if(result.error) throw result.error;
+ currentUser = result.data.user;
+}
+
+function playerName(){
+ const value = $("name").value.trim();
+ if(!value || value.length > 20){
+  throw new Error("Enter a name between 1 and 20 characters.");
+ }
+ return value;
+}
+
+async function createRoom(){
+ try{
+  $("create").disabled = true;
+  status("Creating your room...");
+  const name = playerName();
+  await login();
+
+  const {data,error} = await db.rpc("create_room",{
+   p_display_name:name
+  });
+
+  if(error) throw error;
+
+  const room = Array.isArray(data) ? data[0] : data;
+  if(!room || !room.room_id || !room.room_code){
+   throw new Error("Room details were not returned.");
+  }
+
+  await openLobby(room.room_id,room.room_code);
+  status("Room created! Invite your friends.");
+ }catch(error){
+  status(error.message,true);
+ }finally{
+  $("create").disabled = false;
+ }
+}
+
+async function joinRoom(){
+ try{
+  $("join").disabled = true;
+  status("Joining room...");
+  const name = playerName();
+  const code = $("code").value.trim().toUpperCase();
+
+  if(!/^[A-Z0-9]{6}$/.test(code)){
+   throw new Error("Enter a valid six-character room code.");
+  }
+
+  await login();
+
+  const {data,error} = await db.rpc("join_room",{
+   p_room_code:code,
+   p_display_name:name
+  });
+
+  if(error) throw error;
+
+  await openLobby(data,code);
+  status("You joined the room!");
+ }catch(error){
+  status(error.message,true);
+ }finally{
+  $("join").disabled = false;
+ }
+}
+
+async function openLobby(roomId,code){
+ currentRoomId = roomId;
+ currentRoomCode = code;
+
+ $("roomCode").textContent = code;
+ $("home").style.display = "none";
+ $("lobby").style.display = "block";
+
+ await refreshPlayers();
+
+ if(channel) await db.removeChannel(channel);
+
+ channel = db.channel("lobby-"+roomId)
+  .on("postgres_changes",{
+   event:"*",
+   schema:"public",
+   table:"room_players",
+   filter:"room_id=eq."+roomId
+  },refreshPlayers)
+  .subscribe();
+}
+
+async function refreshPlayers(){
+ if(!currentRoomId) return;
+
+ const {data:room,error:roomError} = await db
+  .from("rooms")
+  .select("host_id,status")
+  .eq("id",currentRoomId)
+  .maybeSingle();
+
+ if(roomError) throw roomError;
+ if(!room) throw new Error("Room no longer exists.");
+
+ const {data:players,error} = await db
+  .from("room_players")
+  .select("user_id,display_name")
+  .eq("room_id",currentRoomId)
+  .order("joined_at");
+
+ if(error) throw error;
+
+ $("players").innerHTML = "";
+
+ players.forEach((player,index)=>{
+  const item = document.createElement("div");
+  item.className = "player";
+
+  const name = document.createElement("span");
+  name.textContent = ["🐱","🦊","🐸","🐼","🐙","🦄"][index%6]
+   +" "+player.display_name;
+
+  item.appendChild(name);
+
+  if(player.user_id === room.host_id){
+   const host = document.createElement("span");
+   host.className = "host";
+   host.textContent = "HOST";
+   item.appendChild(host);
+  }
+
+  $("players").appendChild(item);
+ });
+
+ $("count").textContent =
+  players.length+" player(s) connected";
+}
+
+$("create").addEventListener("click",createRoom);
+$("join").addEventListener("click",joinRoom);
+
+$("code").addEventListener("input",()=>{
+ $("code").value = $("code").value
+  .toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+});
+
+$("copy").addEventListener("click",async()=>{
+ try{
+  await navigator.clipboard.writeText(currentRoomCode);
+  $("copy").textContent = "Copied!";
+ }catch{
+  alert("Your room code is "+currentRoomCode);
+ }
+});
+
+$("back").addEventListener("click",async()=>{
+ if(channel){
+  await db.removeChannel(channel);
+  channel = null;
+ }
+ currentRoomId = null;
+ currentRoomCode = null;
+ $("lobby").style.display = "none";
+ $("home").style.display = "block";
+ status("Ready to create or join another room.");
+});
+
+(async()=>{
+ try{
+  await login();
+  status("Connected! Create a room or join friends.");
+ }catch(error){
+  status("Connection error: "+error.message,true);
+ }
+})();
+</script>
+</body>
+</html>
