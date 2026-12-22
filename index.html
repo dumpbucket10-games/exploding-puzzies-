@@ -204,352 +204,627 @@ input:focus{border-color:var(--pink)}
 </div>
 
 <script>
+ 
 const SUPABASE_URL = "https://qoomgwlregkvpknwdmfk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_qT2qhr_CIijnsBX_TszMlA_4cnomtV8";
-const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = id => document.getElementById(id);
-let user=null,roomId=null,roomCode=null,channel=null,pollTimer=null;
-let view=null,busy=false,isHost=false;
-const emojis=["🐱","🦊","🐸","🐼","🐙","🦄","🐵","🐧","🐹","🐯"];
 
-function setStatus(message,error=false){
- $("status").textContent=message;
- $("status").style.color=error?"#ff9292":"#76f0e2";
-}
-function show(id){
- ["home","lobby","game","finished"].forEach(x=>{
-  $(x).style.display=x===id?"block":"none";
- });
-}
-async function login(){
- const {data,error}=await db.auth.getSession();
- if(error)throw error;
- if(data.session){user=data.session.user;return;}
- const result=await db.auth.signInAnonymously();
- if(result.error)throw result.error;
- user=result.data.user;
-}
-function playerName(){
- const n=$("name").value.trim();
- if(!n||n.length>20)throw Error("Enter a name between 1 and 20 characters.");
- return n;
-}
-async function createRoom(){
- try{
-  $("create").disabled=true;
-  setStatus("Creating your room...");
-  await login();
-  const {data,error}=await db.rpc("create_room",{p_display_name:playerName()});
-  if(error)throw error;
-  const r=Array.isArray(data)?data[0]:data;
-  if(!r?.room_id||!r?.room_code)throw Error("Room details were not returned.");
-  await enterRoom(r.room_id,r.room_code);
- }catch(e){setStatus(e.message,true);}
- finally{$("create").disabled=false;}
-}
-async function joinRoom(){
- try{
-  $("join").disabled=true;
-  setStatus("Joining room...");
-  await login();
-  const c=$("codeInput").value.trim().toUpperCase();
-  if(!/^[A-Z0-9]{6}$/.test(c))throw Error("Enter a valid six-character room code.");
-  const {data,error}=await db.rpc("join_room",{
-   p_room_code:c,p_display_name:playerName()
-  });
-  if(error)throw error;
-  await enterRoom(data,c);
- }catch(e){setStatus(e.message,true);}
- finally{$("join").disabled=false;}
-}
-async function enterRoom(id,code){
- roomId=id;roomCode=code;
- $("roomCode").textContent=code;
- $("gameCode").textContent=code;
- show("lobby");
+let user = null;
+let roomId = null;
+let roomCode = null;
+let channel = null;
+let pollTimer = null;
+let view = null;
+let busy = false;
+let isHost = false;
 
- if(channel){await db.removeChannel(channel);channel=null;}
- await refreshLobby();
+const emojis = ["🐱", "🦊", "🐸", "🐼", "🐙", "🦄", "🐵", "🐧", "🐹", "🐯"];
 
- channel=db.channel("puzzies-"+id)
-  .on("postgres_changes",{
-   event:"*",schema:"public",table:"room_players",
-   filter:"room_id=eq."+id
-  },()=>refreshLobby().catch(showError))
-  .on("postgres_changes",{
-   event:"*",schema:"public",table:"rooms",
-   filter:"id=eq."+id
-  },()=>refreshLobby().catch(showError))
-  .subscribe();
+const cardInfo = {
+    skip: {
+        emoji: "⏭️",
+        description: "Skip your turn and pass play to the next player."
+    },
+    reverse: {
+        emoji: "🔄",
+        description: "Reverse the direction of play."
+    },
+    spyglass: {
+        emoji: "🔮",
+        description: "Look at the next three cards in the deck."
+    },
+    steal: {
+        emoji: "🦝",
+        description: "Steal one random card from another player."
+    },
+    shuffle: {
+        emoji: "🌪️",
+        description: "Shuffle the remaining deck."
+    },
+    double: {
+        emoji: "⚡",
+        description: "The next player must draw two cards."
+    },
+    shield: {
+        emoji: "🛡️",
+        description: "Automatically defuses a bomb."
+    },
+    bomb: {
+        emoji: "💣",
+        description: "A dangerous bomb!"
+    }
+};
 
- if(pollTimer)clearInterval(pollTimer);
- pollTimer=setInterval(()=>{
-  if(roomId)refreshLobby().catch(()=>{});
- },3500);
-}
-function showError(e){$("lobbyError").textContent=e.message||String(e);}
-async function refreshLobby(){
- if(!roomId)return;
-
- const {data:room,error}=await db.from("rooms")
-  .select("host_id,status").eq("id",roomId).maybeSingle();
- if(error)throw error;
- if(!room)throw Error("Room not found.");
-
- isHost=user.id===room.host_id;
-
- const {data:players,error:pe}=await db.from("room_players")
-  .select("user_id,display_name").eq("room_id",roomId).order("joined_at");
- if(pe)throw pe;
-
- $("lobbyPlayers").innerHTML="";
- players.forEach((p,i)=>{
-  const el=document.createElement("div");
-  el.className="player";
-  const av=document.createElement("div");
-  av.className="avatar";
-  av.textContent=emojis[i%emojis.length];
-
-  const info=document.createElement("div");
-  const nm=document.createElement("div");
-  nm.className="player-name";
-  nm.textContent=p.display_name;
-  info.appendChild(nm);
-
-  if(p.user_id===room.host_id){
-   const tag=document.createElement("div");
-   tag.className="tag";
-   tag.textContent="👑 HOST";
-   info.appendChild(tag);
-  }
-  el.append(av,info);
-  $("lobbyPlayers").appendChild(el);
- });
-
- $("lobbyCount").textContent=players.length+
-  (players.length===1?" PLAYER":" PLAYERS");
-
- $("start").style.display=isHost&&room.status==="waiting"?"block":"none";
- $("waiting").style.display=!isHost&&room.status==="waiting"?"block":"none";
- $("lobbyState").textContent=room.status==="waiting"?"Waiting for host":room.status.toUpperCase();
-
- if(room.status==="playing"||room.status==="finished"){
-  await loadGame();
- }
-}
-async function startGame(){
- try{
-  $("start").disabled=true;
-  $("start").textContent="STARTING...";
-  const {error}=await db.rpc("start_game",{p_room_id:roomId});
-  if(error)throw error;
-  await loadGame();
- }catch(e){$("lobbyError").textContent=e.message;}
- finally{
-  $("start").disabled=false;
-  $("start").textContent="💥 START GAME";
- }
-}
-async function getView(){
- const {data,error}=await db.rpc("game_view",{p_room_id:roomId});
- if(error)throw error;
- return data;
-}
-async function loadGame(){
- const v=await getView();
- view=v;
- if(v.room_status==="finished"){renderFinished(v);return;}
- if(v.room_status!=="playing")return;
- show("game");
- renderGame(v);
-}
-function renderFinished(v){
- show("finished");
- const winner=v.players.find(p=>p.user_id===v.winner_id);
- $("winnerTitle").textContent=winner?"🏆 "+winner.display_name+" WINS!":"🏆 GAME OVER";
- $("winnerMessage").textContent="Congratulations! The last player standing wins Exploding Puzzies.";
-}
-function renderGame(v){
- $("turnNumber").textContent="TURN "+v.turn_number;
- $("deckCount").textContent=v.deck_count;
-
- const active=v.players.find(p=>p.user_id===v.current_turn);
- $("turnBanner").textContent=v.eliminated
-  ?"💀 You have been eliminated. Watch the game!"
-  :v.is_my_turn
-   ?"✨ YOUR TURN — play a card or draw!"
-   :(active?active.display_name+"'s turn":"Waiting for next turn");
-
- $("draw").disabled=!v.is_my_turn||busy||v.eliminated||v.deck_count===0;
- $("draw").style.opacity=v.is_my_turn?"1":".45";
-
- $("hand").innerHTML="";
- $("handCount").textContent=v.hand.length+" CARDS";
-
- v.hand.forEach(card=>{
-  const b=document.createElement("button");
-  const playable=v.is_my_turn&&!v.eliminated&&
-   !["shield","bomb"].includes(card.type);
-
-  b.className="card"+(playable?" playable":"");
-  b.disabled=!playable||busy;
-
-  const em=document.createElement("span");
-  em.className="emoji";em.textContent=card.emoji;
-
-  const title=document.createElement("strong");
-  title.textContent=card.name;
-
-  const desc=document.createElement("small");
-  desc.textContent=card.description||"";
-
-  b.append(em,title,desc);
-  b.addEventListener("click",()=>playCard(card));
-  $("hand").appendChild(b);
- });
-
- const top=v.discard_top;
- $("discardCard").innerHTML=top
-  ?top.emoji+"<small>"+escapeText(top.name)+"</small>"
-  :"🃏<small>DISCARD</small>";
-
- $("preview").style.display=v.preview?.length?"block":"none";
- if(v.preview?.length){
-  $("preview").textContent="🔮 Upcoming cards: "+
-   v.preview.map(c=>c.emoji+" "+c.name).join(" · ");
- }
-
- $("gamePlayers").innerHTML="";
- v.players.forEach((p,i)=>{
-  const el=document.createElement("div");
-  el.className="player"+
-   (p.user_id===v.current_turn?" active":"")+
-   (p.eliminated?" dead":"");
-
-  const av=document.createElement("div");
-  av.className="avatar";
-  av.textContent=emojis[i%emojis.length];
-
-  const info=document.createElement("div");
-  const nm=document.createElement("div");
-  nm.className="player-name";
-  nm.textContent=p.display_name;
-
-  const sub=document.createElement("div");
-  sub.className="small";
-  sub.textContent=p.eliminated?"ELIMINATED":
-   p.card_count+" cards"+(p.user_id===v.current_turn?" · TURN":"");
-
-  info.append(nm,sub);
-  el.append(av,info);
-  $("gamePlayers").appendChild(el);
- });
-
- if(v.eliminated){
-  $("gameNotice").textContent="💀 You are out! You can watch the remaining players.";
- }else if(v.is_my_turn){
-  $("gameNotice").textContent=v.pending_draw>0
-   ?"⚡ Double Trouble! Draw two cards."
-   :"It's your turn. Play an action or draw a card.";
- }else{
-  $("gameNotice").textContent="Your hand is private. Other players cannot see your cards.";
- }
-}
-function escapeText(s){
- return String(s).replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- }[c]));
-}
-async function refreshGame(){
- if(!roomId)return;
- try{
-  const v=await getView();
-  view=v;
-  if(v.room_status==="finished")renderFinished(v);
-  else if(v.room_status==="playing"){show("game");renderGame(v);}
- }catch(e){$("gameNotice").textContent=e.message;}
-}
-async function doAction(fn,args){
- if(busy)return;
- busy=true;
- try{
-  const {data,error}=await db.rpc(fn,args);
-  if(error)throw error;
-  if(data?.message){
-   $("activity").textContent=data.message+"\n"+$("activity").textContent;
-  }
-  await refreshGame();
- }catch(e){$("gameNotice").textContent=e.message;}
- finally{
-  busy=false;
-  if(view&&$("game").style.display==="block")renderGame(view);
- }
-}
-async function playCard(card){
- let target=null;
-
- if(card.type==="steal"){
-  const choices=view.players.filter(p=>
-   p.user_id!==user.id&&!p.eliminated&&p.card_count>0
-  );
-  if(!choices.length){
-   $("gameNotice").textContent="No player has a card to steal.";
-   return;
-  }
-
-  const chosen=prompt(
-   "Enter the exact name of the player to steal from:\n"+
-   choices.map(p=>p.display_name).join("\n")
-  );
-  if(chosen===null)return;
-
-  const found=choices.find(p=>
-   p.display_name.toLowerCase()===chosen.trim().toLowerCase()
-  );
-  if(!found){
-   $("gameNotice").textContent="Player name not found. Try again.";
-   return;
-  }
-  target=found.user_id;
- }
-
- await doAction("play_card",{
-  p_room_id:roomId,
-  p_card_id:card.id,
-  p_target_user_id:target
- });
+function setStatus(message, error = false) {
+    $("status").textContent = message;
+    $("status").style.color = error ? "#ff9292" : "#76f0e2";
 }
 
-$("draw").addEventListener("click",()=>{
- doAction("draw_card",{p_room_id:roomId});
+function show(id) {
+    ["home", "lobby", "game", "finished"].forEach(x => {
+        $(x).style.display = x === id ? "block" : "none";
+    });
+}
+
+function myTurn(v) {
+    return v.current_turn === user?.id;
+}
+
+async function login() {
+    const { data, error } = await db.auth.getSession();
+
+    if (error) throw error;
+
+    if (data.session) {
+        user = data.session.user;
+        return;
+    }
+
+    const result = await db.auth.signInAnonymously();
+
+    if (result.error) throw result.error;
+
+    user = result.data.user;
+}
+
+function playerName() {
+    const n = $("name").value.trim();
+
+    if (!n || n.length > 20) {
+        throw Error("Enter a name between 1 and 20 characters.");
+    }
+
+    return n;
+}
+
+// CREATE ROOM
+async function createRoom() {
+    try {
+        $("create").disabled = true;
+        setStatus("Creating your room...");
+
+        await login();
+
+        const { data, error } = await db.rpc("create_room", {
+            p_display_name: playerName()
+        });
+
+        if (error) throw error;
+
+        const r = Array.isArray(data) ? data[0] : data;
+
+        if (!r?.room_id || !r?.room_code) {
+            throw Error("Room details were not returned.");
+        }
+
+        await enterRoom(r.room_id, r.room_code);
+
+    } catch (e) {
+        setStatus(e.message, true);
+    } finally {
+        $("create").disabled = false;
+    }
+}
+
+// JOIN ROOM
+async function joinRoom() {
+    try {
+        $("join").disabled = true;
+        setStatus("Joining room...");
+
+        await login();
+
+        const c = $("codeInput").value.trim().toUpperCase();
+
+        if (!/^[A-Z0-9]{6}$/.test(c)) {
+            throw Error("Enter a valid six-character room code.");
+        }
+
+        const { data, error } = await db.rpc("join_room", {
+            p_room_code: c,
+            p_display_name: playerName()
+        });
+
+        if (error) throw error;
+
+        await enterRoom(data, c);
+
+    } catch (e) {
+        setStatus(e.message, true);
+    } finally {
+        $("join").disabled = false;
+    }
+}
+
+// ENTER ROOM
+async function enterRoom(id, code) {
+    roomId = id;
+    roomCode = code;
+
+    $("roomCode").textContent = code;
+    $("gameCode").textContent = code;
+
+    show("lobby");
+
+    if (channel) {
+        await db.removeChannel(channel);
+        channel = null;
+    }
+
+    await refreshLobby();
+
+    channel = db.channel("puzzies-" + id)
+        .on("postgres_changes", {
+            event: "*",
+            schema: "public",
+            table: "room_players",
+            filter: "room_id=eq." + id
+        }, () => refreshLobby().catch(showError))
+        .on("postgres_changes", {
+            event: "*",
+            schema: "public",
+            table: "rooms",
+            filter: "id=eq." + id
+        }, () => refreshLobby().catch(showError))
+        .subscribe();
+
+    if (pollTimer) clearInterval(pollTimer);
+
+    pollTimer = setInterval(() => {
+        if (roomId) {
+            refreshLobby().catch(() => {});
+        }
+    }, 3500);
+}
+
+function showError(e) {
+    $("lobbyError").textContent = e.message || String(e);
+}
+
+// REFRESH LOBBY AND DETECT GAME START
+async function refreshLobby() {
+    if (!roomId) return;
+
+    const { data: room, error } = await db
+        .from("rooms")
+        .select("host_id,status")
+        .eq("id", roomId)
+        .maybeSingle();
+
+    if (error) throw error;
+    if (!room) throw Error("Room not found.");
+
+    isHost = user.id === room.host_id;
+
+    const { data: players, error: pe } = await db
+        .from("room_players")
+        .select("user_id,display_name")
+        .eq("room_id", roomId)
+        .order("joined_at");
+
+    if (pe) throw pe;
+
+    $("lobbyPlayers").innerHTML = "";
+
+    players.forEach((p, i) => {
+        const el = document.createElement("div");
+        el.className = "player";
+
+        const av = document.createElement("div");
+        av.className = "avatar";
+        av.textContent = emojis[i % emojis.length];
+
+        const info = document.createElement("div");
+
+        const nm = document.createElement("div");
+        nm.className = "player-name";
+        nm.textContent = p.display_name;
+
+        info.appendChild(nm);
+
+        if (p.user_id === room.host_id) {
+            const tag = document.createElement("div");
+            tag.className = "tag";
+            tag.textContent = "👑 HOST";
+            info.appendChild(tag);
+        }
+
+        el.append(av, info);
+        $("lobbyPlayers").appendChild(el);
+    });
+
+    $("lobbyCount").textContent =
+        players.length + (players.length === 1 ? " PLAYER" : " PLAYERS");
+
+    $("start").style.display =
+        isHost && room.status === "waiting" ? "block" : "none";
+
+    $("waiting").style.display =
+        !isHost && room.status === "waiting" ? "block" : "none";
+
+    $("lobbyState").textContent =
+        room.status === "waiting" ? "Waiting for host" : room.status.toUpperCase();
+
+    // IMPORTANT: Switch to game when the room is playing.
+    if (room.status === "playing" || room.status === "finished") {
+        await loadGame();
+    }
+}
+
+// START GAME
+async function startGame() {
+    try {
+        $("start").disabled = true;
+        $("start").textContent = "STARTING...";
+
+        const { data, error } = await db.rpc("start_game", {
+            p_room_id: roomId
+        });
+
+        if (error) throw error;
+
+        console.log("Game started:", data);
+
+        // Immediately load the game after successful start.
+        await loadGame();
+
+    } catch (e) {
+        $("lobbyError").textContent = e.message;
+        console.error("Start game error:", e);
+    } finally {
+        $("start").disabled = false;
+        $("start").textContent = "💥 START GAME";
+    }
+}
+
+// GET PRIVATE GAME VIEW
+async function getView() {
+    const { data, error } = await db.rpc("game_view", {
+        p_room_id: roomId
+    });
+
+    if (error) throw error;
+
+    return data;
+}
+
+// LOAD GAME
+async function loadGame() {
+    const v = await getView();
+
+    view = v;
+
+    // The SQL game_view returns winner_id, not room_status.
+    if (v.winner_id) {
+        renderFinished(v);
+        return;
+    }
+
+    show("game");
+    renderGame(v);
+}
+
+// WINNER SCREEN
+function renderFinished(v) {
+    show("finished");
+
+    const winner = v.players.find(
+        p => p.user_id === v.winner_id
+    );
+
+    $("winnerTitle").textContent = winner
+        ? "🏆 " + winner.display_name + " WINS!"
+        : "🏆 GAME OVER";
+
+    $("winnerMessage").textContent =
+        "Congratulations! The last player standing wins Exploding Puzzies.";
+}
+
+// RENDER GAME
+function renderGame(v) {
+    const isMyTurn = myTurn(v);
+
+    $("gameCode").textContent = roomCode;
+    $("turnNumber").textContent = "TURN " + v.turn_number;
+    $("deckCount").textContent = v.deck_count;
+
+    const active = v.players.find(
+        p => p.user_id === v.current_turn
+    );
+
+    if (v.eliminated) {
+        $("turnBanner").textContent =
+            "💀 You have been eliminated. Watch the game!";
+    } else if (isMyTurn) {
+        $("turnBanner").textContent =
+            "✨ YOUR TURN — play a card or draw!";
+    } else {
+        $("turnBanner").textContent =
+            active ? active.display_name + "'s turn" : "Waiting for next turn";
+    }
+
+    $("draw").disabled =
+        !isMyTurn || busy || v.eliminated || v.deck_count === 0;
+
+    $("draw").style.opacity = isMyTurn ? "1" : ".45";
+
+    // PLAYER HAND
+    $("hand").innerHTML = "";
+
+    $("handCount").textContent =
+        v.hand.length + " CARDS";
+
+    v.hand.forEach((card, index) => {
+        const b = document.createElement("button");
+
+        const playable =
+            isMyTurn &&
+            !v.eliminated &&
+            !["shield", "bomb"].includes(card.type);
+
+        b.className = "card" + (playable ? " playable" : "");
+        b.disabled = !playable || busy;
+
+        const info = cardInfo[card.type] || {};
+
+        const em = document.createElement("span");
+        em.className = "emoji";
+        em.textContent = info.emoji || "🃏";
+
+        const title = document.createElement("strong");
+        title.textContent = card.name || card.type;
+
+        const desc = document.createElement("small");
+        desc.textContent = info.description || "";
+
+        b.append(em, title, desc);
+
+        // IMPORTANT: Send the card's array index to SQL.
+        b.addEventListener("click", () => playCard(card, index));
+
+        $("hand").appendChild(b);
+    });
+
+    // DISCARD PILE
+    const top = v.discard_top;
+    $("discardCard").innerHTML = "";
+
+    const discardEmoji = document.createElement("span");
+    discardEmoji.textContent = top
+        ? (cardInfo[top.type]?.emoji || "🃏")
+        : "🃏";
+
+    const discardName = document.createElement("small");
+    discardName.textContent = top
+        ? top.name
+        : "DISCARD";
+
+    $("discardCard").append(discardEmoji, discardName);
+
+    // SPYGLASS PREVIEW
+    $("preview").style.display =
+        v.preview?.length ? "block" : "none";
+
+    if (v.preview?.length) {
+        $("preview").textContent =
+            "🔮 Upcoming cards: " +
+            v.preview.map(c => {
+                const info = cardInfo[c.type] || {};
+                return (info.emoji || "🃏") + " " + c.name;
+            }).join(" · ");
+    }
+
+    // PLAYERS SIDEBAR
+    $("gamePlayers").innerHTML = "";
+
+    v.players.forEach((p, i) => {
+        const el = document.createElement("div");
+
+        el.className =
+            "player" +
+            (p.user_id === v.current_turn ? " active" : "") +
+            (p.eliminated ? " dead" : "");
+
+        const av = document.createElement("div");
+        av.className = "avatar";
+        av.textContent = emojis[i % emojis.length];
+
+        const info = document.createElement("div");
+
+        const nm = document.createElement("div");
+        nm.className = "player-name";
+        nm.textContent = p.display_name;
+
+        const sub = document.createElement("div");
+        sub.className = "small";
+
+        sub.textContent = p.eliminated
+            ? "ELIMINATED"
+            : p.card_count + " cards" +
+              (p.user_id === v.current_turn ? " · TURN" : "");
+
+        info.append(nm, sub);
+        el.append(av, info);
+
+        $("gamePlayers").appendChild(el);
+    });
+
+    // GAME NOTICE
+    if (v.eliminated) {
+        $("gameNotice").textContent =
+            "💀 You are out! Watch the remaining players.";
+    } else if (isMyTurn) {
+        $("gameNotice").textContent = v.pending_draw > 0
+            ? "⚡ Double Trouble! Draw two cards."
+            : "It's your turn. Play an action or draw a card.";
+    } else {
+        $("gameNotice").textContent =
+            "Your hand is private. Other players cannot see your cards.";
+    }
+}
+
+// REFRESH GAME FOR BOTH PLAYERS
+async function refreshGame() {
+    if (!roomId) return;
+
+    try {
+        const v = await getView();
+
+        view = v;
+
+        if (v.winner_id) {
+            renderFinished(v);
+        } else {
+            show("game");
+            renderGame(v);
+        }
+
+    } catch (e) {
+        $("gameNotice").textContent = e.message;
+        console.error("Game refresh error:", e);
+    }
+}
+
+// PERFORM GAME ACTION
+async function doAction(fn, args) {
+    if (busy) return;
+
+    busy = true;
+
+    try {
+        const { data, error } = await db.rpc(fn, args);
+
+        if (error) throw error;
+
+        if (data?.message) {
+            $("activity").textContent =
+                data.message + "\n" + $("activity").textContent;
+        }
+
+        await refreshGame();
+
+    } catch (e) {
+        $("gameNotice").textContent = e.message;
+        console.error("Game action error:", e);
+
+    } finally {
+        busy = false;
+
+        if (view && $("game").style.display === "block") {
+            renderGame(view);
+        }
+    }
+}
+
+// PLAY CARD
+async function playCard(card, cardIndex) {
+    let target = null;
+
+    if (card.type === "steal") {
+        const choices = view.players.filter(p =>
+            p.user_id !== user.id &&
+            !p.eliminated &&
+            p.card_count > 0
+        );
+
+        if (!choices.length) {
+            $("gameNotice").textContent =
+                "No player has a card to steal.";
+            return;
+        }
+
+        const chosen = prompt(
+            "Enter the exact name of the player to steal from:\n" +
+            choices.map(p => p.display_name).join("\n")
+        );
+
+        if (chosen === null) return;
+
+        const found = choices.find(p =>
+            p.display_name.toLowerCase() === chosen.trim().toLowerCase()
+        );
+
+        if (!found) {
+            $("gameNotice").textContent =
+                "Player name not found. Try again.";
+            return;
+        }
+
+        target = found.user_id;
+    }
+
+    // IMPORTANT: SQL expects p_card_index, not p_card_id.
+    await doAction("play_card", {
+        p_room_id: roomId,
+        p_card_index: cardIndex,
+        p_target_user_id: target
+    });
+}
+
+// DRAW CARD
+$("draw").addEventListener("click", () => {
+    doAction("draw_card", {
+        p_room_id: roomId
+    });
 });
-$("create").addEventListener("click",createRoom);
-$("join").addEventListener("click",joinRoom);
-$("start").addEventListener("click",startGame);
 
-$("codeInput").addEventListener("input",()=>{
- $("codeInput").value=$("codeInput").value
-  .toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+// BUTTON EVENTS
+$("create").addEventListener("click", createRoom);
+$("join").addEventListener("click", joinRoom);
+$("start").addEventListener("click", startGame);
+
+// ROOM CODE INPUT
+$("codeInput").addEventListener("input", () => {
+    $("codeInput").value = $("codeInput").value
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 6);
 });
 
-$("copy").addEventListener("click",async()=>{
- try{
-  await navigator.clipboard.writeText(roomCode);
-  $("copy").textContent="✅ Copied!";
- }catch{
-  alert("Room code: "+roomCode);
- }
+// COPY ROOM CODE
+$("copy").addEventListener("click", async () => {
+    try {
+        await navigator.clipboard.writeText(roomCode);
+        $("copy").textContent = "✅ Copied!";
+    } catch {
+        alert("Room code: " + roomCode);
+    }
 });
 
-(async()=>{
- try{
-  await login();
-  setStatus("✨ Connected! Create a room or join friends.");
- }catch(e){
-  setStatus("Connection error: "+e.message,true);
- }
+// INITIAL CONNECTION
+(async () => {
+    try {
+        await login();
+        setStatus("✨ Connected! Create a room or join friends.");
+    } catch (e) {
+        setStatus("Connection error: " + e.message, true);
+        console.error(e);
+    }
 })();
+
 </script>
 </body>
 </html>
