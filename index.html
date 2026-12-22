@@ -1,206 +1,332 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ff5a3c">
 <title>Exploding Puzzies 💥</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;500;600;700;800&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800;900&display=swap');
-
-:root {
- --pink:#ff63ad; --purple:#a879ff; --yellow:#ffe078;
- --cyan:#76f0e2; --muted:#b9aecb;
+:root{
+ --ink:#26123a; --paper:#ffffff; --tomato:#ff5a3c; --tomato-2:#ff7048;
+ --sun:#ffcb2e; --sun-2:#ffd95e; --table:#0c5653; --table-2:#0a4a48; --mint:#bdf0e0;
+ --soft:#66577a;
+ --display:"Bagel Fat One","Arial Rounded MT Bold",system-ui,sans-serif;
+ --line:3px solid var(--ink);
 }
 *{box-sizing:border-box}
-body{
- margin:0;min-height:100vh;padding:22px 14px;color:#fff;
- font-family:Nunito,sans-serif;
- background:
- radial-gradient(ellipse at 12% 10%,#54245e 0%,transparent 35%),
- radial-gradient(ellipse at 90% 90%,#263d6a 0%,transparent 40%),
- linear-gradient(135deg,#171027,#211334 55%,#111b35);
-}
-button,input{font:inherit}
-button{
- border:0;border-radius:13px;padding:13px 16px;
- font-weight:900;cursor:pointer;transition:.18s;
-}
-button:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.08)}
-button:disabled{opacity:.45;cursor:wait}
-.primary{background:linear-gradient(100deg,#ff65ac,#ff9a9e);color:#35132d}
-.secondary{background:linear-gradient(100deg,#7553b8,#9873e9);color:white}
-.yellow{background:linear-gradient(100deg,#ffe078,#ffbd69);color:#392333}
-.container{width:100%;max-width:1050px;margin:auto}
-header{text-align:center;margin:10px 0 24px}
-.logo{font:700 clamp(34px,7vw,58px)/1.05 Fredoka,sans-serif;letter-spacing:-2px}
-.logo b{color:var(--pink)}.logo span{color:var(--yellow)}
-.subtitle{color:#c8bddb;letter-spacing:1px;margin-top:8px}
-.panel{
- background:linear-gradient(145deg,#302247ee,#211a36f5);
- border:1px solid #ffffff20;border-radius:23px;padding:24px;
- margin:14px 0;box-shadow:0 20px 60px #08051266;
- backdrop-filter:blur(12px)
-}
-h2,h3{font-family:Fredoka,sans-serif;margin:0 0 10px}
-h2{font-size:27px}h3{font-size:20px}
-.muted,.small{color:var(--muted)}.small{font-size:12px}
-.center{text-align:center}
-label{display:block;font-size:12px;font-weight:900;margin:15px 0 7px}
-input{
- width:100%;padding:14px;border:1px solid #ffffff25;
- border-radius:12px;background:#171127;color:white;outline:none
-}
-input:focus{border-color:var(--pink)}
-.full{width:100%;margin-top:12px}
-#status{min-height:22px;text-align:center;color:var(--cyan);font-size:13px;margin:15px 0;overflow-wrap:anywhere}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;min-height:100dvh;color:var(--ink);background:var(--tomato);
+ font:500 16px/1.5 Figtree,system-ui,sans-serif;overflow-x:hidden}
+
+/* The blast behind each screen */
+body::before{content:"";position:fixed;inset:0;z-index:-1;
+ background:repeating-conic-gradient(from 4deg at 28% 56%,var(--tomato) 0 10deg,var(--tomato-2) 10deg 20deg)}
+body[data-screen=lobby]::before{background:repeating-conic-gradient(from 4deg at 50% 30%,var(--tomato) 0 10deg,var(--tomato-2) 10deg 20deg)}
+body[data-screen=game]{background:var(--table)}
+body[data-screen=game]::before{background:radial-gradient(ellipse 75% 60% at 50% 38%,#127370,var(--table) 60%,var(--table-2))}
+body[data-screen=finished]{background:var(--sun)}
+body[data-screen=finished]::before{background:repeating-conic-gradient(from 4deg at 50% 40%,var(--sun) 0 10deg,var(--sun-2) 10deg 20deg)}
+
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:var(--display);font-weight:400;line-height:1.1;text-wrap:balance}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:4px solid #2f7bff;outline-offset:3px}
+
+.container{width:100%;max-width:1120px;margin:auto;padding:28px 20px 40px}
 #lobby,#game,#finished{display:none}
-.codebox{background:#171127;border:1px dashed #ffe07866;border-radius:15px;padding:15px;text-align:center;margin:16px 0}
-.code{font:700 40px Fredoka,sans-serif;letter-spacing:8px;color:var(--yellow);margin:7px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.player-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin:12px 0}
-.player{background:#403052;border:1px solid #ffffff17;border-radius:13px;padding:12px;display:flex;gap:10px;align-items:center;min-width:0}
-.avatar{width:38px;height:38px;display:grid;place-items:center;background:linear-gradient(135deg,#ff73b8,#9873e9);border-radius:12px;font-size:21px;flex-shrink:0}
-.player-name{font-weight:900;overflow-wrap:anywhere}
-.tag{font-size:10px;color:var(--yellow);font-weight:900}
-.pill{background:#493365;color:var(--yellow);padding:6px 11px;border-radius:30px;font-size:12px;font-weight:900}
-.wait{padding:15px;background:#171127;border-radius:13px;text-align:center;color:#ddd}
-.game-layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px}
-.table-area{min-width:0}
-.turn-banner{background:#171127;border:1px solid #ffffff1a;border-radius:15px;padding:13px;margin-bottom:14px}
-.deck-area{display:flex;align-items:center;justify-content:center;gap:25px;min-height:195px;background:radial-gradient(ellipse,#55336d66,transparent 70%);border-radius:18px}
-.deck-card{
- width:105px;height:150px;border-radius:16px;border:2px solid #ffffff80;
- display:flex;flex-direction:column;align-items:center;justify-content:center;
- gap:9px;box-shadow:0 12px 30px #0006;font-size:39px;
- background:linear-gradient(145deg,#ff65ac,#8055d8)
-}
-.deck-card.discard{background:linear-gradient(145deg,#ffe078,#ff8e69);color:#3a2531}
-.deck-card small{font-size:12px;font-weight:900}
-.deck-count{text-align:center;color:var(--muted);font-size:12px;margin-top:7px}
-.notice{padding:12px;border-radius:12px;background:#76f0e215;color:var(--cyan);font-size:13px;margin:12px 0}
-.hand{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-top:12px}
-.card{
- min-height:150px;border-radius:16px;padding:13px;border:2px solid #ffffff38;
- background:linear-gradient(145deg,#48305e,#29203e);color:white;text-align:left;
- display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;
- box-shadow:0 8px 18px #0003
-}
-.card .emoji{font-size:31px}
-.card strong{font:600 16px Fredoka,sans-serif}
-.card small{font-size:11px;color:#ded3ec;line-height:1.35}
+
+/* Buttons press down like a detonator */
+.btn{border:var(--line);border-radius:14px;padding:13px 20px;font-weight:800;cursor:pointer;
+ background:var(--paper);box-shadow:0 5px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 0 var(--ink)}
+.btn:active:not(:disabled){transform:translateY(5px);box-shadow:0 0 0 var(--ink)}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn.primary{background:var(--sun)}
+.btn.dark{background:var(--ink);color:#fff;box-shadow:0 5px 0 #0003}
+.btn.big{font:400 24px/1.2 var(--display);padding:15px 28px}
+
+.sheet{background:var(--paper);border:var(--line);border-radius:26px;padding:30px;box-shadow:0 10px 0 var(--ink)}
+
+/* Home */
+.home-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center;min-height:calc(100vh - 90px)}
+.hero{text-align:center}
+.logo{color:#fff;font-size:clamp(50px,8.4vw,104px);line-height:.88;letter-spacing:.01em;
+ text-shadow:0 2px 0 var(--ink),2px 0 0 var(--ink),-2px 0 0 var(--ink),0 -2px 0 var(--ink),2px 2px 0 var(--ink),-2px 2px 0 var(--ink),2px -2px 0 var(--ink),-2px -2px 0 var(--ink),0 5px 0 var(--ink),0 8px 0 var(--ink)}
+.logo span{display:block}
+.logo i{display:inline-block;font-style:normal;transform:translateY(var(--y)) rotate(var(--r))}
+.mascot{display:block;width:min(74%,330px);margin:26px auto 0;overflow:visible}
+.spark{transform-box:fill-box;transform-origin:center;animation:fizz .5s steps(2,jump-none) infinite}
+@keyframes fizz{from{transform:scale(.85) rotate(0)}to{transform:scale(1.12) rotate(22deg)}}
+.hero p{font-size:20px;font-weight:700;margin-top:14px}
+.sheet h2{font-size:32px;margin-bottom:20px}
+label{display:block;font-weight:700;margin:0 0 7px}
+input{width:100%;padding:13px 15px;border:var(--line);border-radius:14px;background:#fff;font-weight:600;min-width:0}
+input::placeholder{color:#7d7090;font-weight:500}
+input:focus{outline:4px solid var(--sun);outline-offset:0}
+.full{width:100%;margin-top:14px}
+.or{display:flex;align-items:center;gap:14px;margin:30px 0 20px;color:var(--soft);font-weight:600}
+.or::before,.or::after{content:"";flex:1;border-top:3px dotted #cfc6db}
+.join-row{display:flex;gap:10px;align-items:stretch}
+#codeInput{font:400 24px/1.2 var(--display);letter-spacing:.12em;text-transform:uppercase}
+#codeInput::placeholder{font:inherit;color:#b3a9c1}
+.join-row .btn{flex:none}
+#status{min-height:24px;margin-top:22px;font-weight:600;overflow-wrap:anywhere;color:#0b6a5c}
+.fine{color:var(--soft);font-size:14px;margin-top:4px}
+
+/* Lobby */
+.lobby-wrap{max-width:720px;margin:0 auto}
+.lobby-wrap>h2{color:#fff;font-size:clamp(36px,7vw,60px);text-align:center;margin:10px 0 26px;
+ text-shadow:0 2px 0 var(--ink),2px 0 0 var(--ink),-2px 0 0 var(--ink),0 -2px 0 var(--ink),2px 2px 0 var(--ink),-2px 2px 0 var(--ink),2px -2px 0 var(--ink),-2px -2px 0 var(--ink),0 5px 0 var(--ink)}
+.invite{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;
+ background:var(--sun);border:var(--line);border-radius:18px;padding:18px 22px;margin-bottom:28px}
+.code{font:400 clamp(38px,9vw,58px)/1 var(--display);letter-spacing:.08em}
+.row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.row h3{font-size:24px}
+.player-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:14px 0 24px}
+.player{display:flex;gap:11px;align-items:center;min-width:0}
+.avatar{width:46px;height:46px;display:grid;place-items:center;flex:none;font-size:25px;
+ border:var(--line);border-radius:50%;background:#ffd5e5}
+.player:nth-child(4n+2) .avatar{background:#bfe9ff}
+.player:nth-child(4n+3) .avatar{background:#c9f0cf}
+.player:nth-child(4n) .avatar{background:#e0d4ff}
+.player>div:last-child{min-width:0}
+.player-name{font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.small{font-size:14px;color:var(--soft)}
+.tag{font-size:14px;font-weight:600;color:#8a4b00}
+.wait{padding:15px;border:3px dotted #b9adc9;border-radius:14px;text-align:center;font-weight:600}
+#lobbyError{color:#b3201a;font-weight:600;margin-top:12px;text-align:center}
+#lobbyError:empty{display:none}
+#start{width:100%}
+
+/* Game: the page itself is the table */
+#game{color:#fff}
+.game-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.game-top h2{font-size:25px}
+.game-top .small{color:var(--mint)}
+.seats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.seats .player{color:var(--ink);background:#fff;border:var(--line);border-radius:40px;padding:5px 20px 5px 5px;max-width:240px}
+.seats .avatar{width:42px;height:42px;font-size:23px}
+.seats .player.active{background:var(--sun);box-shadow:0 5px 0 var(--ink)}
+.seats .player.active .small{color:var(--ink)}
+.seats .player.dead{background:#a9bfbd}
+.seats .player.dead .avatar{filter:grayscale(1)}
+.seats .player.dead .player-name{text-decoration:line-through}
+.seats .player.dead .small{color:var(--ink)}
+.turn-banner{font:400 clamp(27px,5vw,42px)/1.15 var(--display);text-align:center;margin:16px 0 2px;overflow-wrap:anywhere;text-wrap:balance}
+.my-turn .turn-banner{color:var(--sun)}
+.notice{text-align:center;color:var(--mint);min-height:24px}
+.deck-area{display:flex;justify-content:center;gap:clamp(28px,8vw,72px);padding:16px 0 16px}
+.pile{text-align:center}
+.pile p{margin-top:16px;color:var(--mint);font-weight:600}
+.deck-card{width:138px;height:192px;border:var(--line);border-radius:18px;padding:10px;color:var(--ink);
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;position:relative}
+#draw{cursor:pointer;background:var(--tomato);
+ box-shadow:inset 0 0 0 6px #fff,0 4px 0 #fff,0 7px 0 var(--ink),0 11px 0 #fff,0 14px 0 var(--ink);
+ transition:transform .12s}
+#draw svg{width:78px;overflow:visible;margin-top:16px}
+#draw .label{font:400 25px/1 var(--display)}
+#draw:disabled{cursor:not-allowed}
+#draw:disabled .spark{display:none}
+#game:not(.my-turn) #draw{filter:saturate(.45) brightness(.82)}
+.my-turn #draw:not(:disabled){animation:nudge 2.4s ease-in-out infinite}
+#draw:hover:not(:disabled){animation:none;transform:translateY(-8px) rotate(-2deg)}
+#draw:active:not(:disabled){transform:translateY(6px)}
+@keyframes nudge{0%,70%,100%{transform:none}78%{transform:rotate(-3deg)}86%{transform:rotate(3deg)}94%{transform:rotate(-1.5deg)}}
+.discard{border:3px dashed #7fc4b8;color:var(--mint);font-size:46px;transform:rotate(4deg)}
+.discard small{font:400 17px/1.15 var(--display)}
+.discard.filled{border:var(--line);background:var(--c,#fff);color:var(--ink);box-shadow:inset 0 0 0 6px #fff,0 5px 0 #0004}
+#preview{display:none;background:#cdbfff;color:var(--ink);border:var(--line);border-radius:16px;padding:12px 18px;
+ margin:0 auto 22px;max-width:640px;font-weight:700;text-align:center}
+
+.hand-head{border-top:3px dotted #2f8b86;padding-top:18px}
+.hand-head .small{color:var(--mint);font-size:16px}
+.hand{display:flex;flex-wrap:wrap;gap:14px;padding:16px 0 12px}
+.card{--c:#fff;width:142px;min-height:214px;flex:none;border:var(--line);border-radius:18px;padding:6px;
+ background:#fff;color:var(--ink);text-align:left;display:flex;flex-direction:column;box-shadow:0 5px 0 #0004;
+ transition:transform .14s,box-shadow .14s}
+.card .emoji{display:grid;place-items:center;width:100%;height:94px;border-radius:10px;font-size:50px;line-height:1;background:var(--c)}
+.card strong{font:400 19px/1.1 var(--display);margin:10px 6px 4px;overflow-wrap:anywhere}
+.card small{font-size:14px;line-height:1.3;margin:0 6px 8px;color:#4a3b5e}
 .card.playable{cursor:pointer}
-.card.playable:hover{border-color:var(--yellow);transform:translateY(-5px)}
-.card:disabled{opacity:.55;cursor:not-allowed}
-.sidebar{background:#171127;border-radius:17px;padding:15px;align-self:start}
-.sidebar .player{margin:8px 0;padding:9px;background:#302440}
-.sidebar .player.active{border-color:var(--cyan);box-shadow:0 0 0 1px #76f0e255}
-.sidebar .player.dead{opacity:.38;filter:grayscale(1)}
-.log{font-size:12px;color:#d4c9e2;line-height:1.55;max-height:160px;overflow:auto;white-space:pre-wrap}
-#preview{background:#443052;border:1px solid #ffe07866;padding:12px;border-radius:12px;margin:12px 0;display:none}
-.winner{font:700 clamp(40px,9vw,70px) Fredoka,sans-serif;color:var(--yellow);text-align:center}
-@media(max-width:760px){
- .game-layout{grid-template-columns:1fr}
- .sidebar{order:2}
- .panel{padding:18px}
- .deck-card{width:90px;height:130px}
+.card.playable:hover:not(:disabled){transform:translateY(-10px) rotate(-1.5deg);box-shadow:0 15px 0 #0003}
+.card.playable:active:not(:disabled){transform:translateY(-3px)}
+.card:disabled{cursor:not-allowed;background:#dbe6e4}
+.card.is-new{animation:deal .38s cubic-bezier(.2,.9,.3,1.2) backwards;animation-delay:calc(var(--i,0)*55ms)}
+@keyframes deal{from{transform:translateY(-130px) rotate(-14deg);opacity:0}}
+[data-type=skip]{--c:#6fcbff}[data-type=reverse]{--c:#4fd6b8}[data-type=spyglass]{--c:#dca6ff}
+[data-type=steal]{--c:#ff9d5c}[data-type=shuffle]{--c:#a5dd6a}[data-type=double]{--c:#8c9dff}
+[data-type=shield]{--c:#ff9cc6}[data-type=bomb]{--c:#ff5a3c}
+.help{color:var(--mint);font-size:15px;max-width:70ch}
+.activity{margin-top:28px;background:var(--table-2);border-radius:16px;padding:16px 20px}
+.activity h3{font-size:20px;margin-bottom:6px}
+.log{color:var(--mint);max-height:150px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Finished */
+#finished{text-align:center;padding-top:4vh}
+.winner{font:400 clamp(44px,10vw,104px)/1 var(--display);overflow-wrap:anywhere;text-wrap:balance}
+.trophy{font-size:clamp(90px,20vw,150px);line-height:1.1}
+#finished p{font-size:19px;margin:18px auto 0;max-width:46ch}
+#finished .btn{margin-top:28px}
+
+/* Steal picker, error toast, explosion */
+dialog{border:var(--line);border-radius:26px;padding:28px;width:min(420px,calc(100vw - 32px));color:var(--ink);box-shadow:0 10px 0 var(--ink)}
+dialog::backdrop{background:#0a2b2acc}
+dialog h2{font-size:28px;margin-bottom:16px}
+.victim{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:12px;padding:9px 14px;text-align:left}
+.victim:hover{background:#ffe0cc}
+.victim .small{margin-left:auto;font-weight:600;flex:none}
+.victim .player-name{min-width:0}
+#toast{position:fixed;left:50%;bottom:22px;z-index:5;transform:translate(-50%,160%);visibility:hidden;width:max-content;max-width:calc(100vw - 32px);
+ background:#fff;color:#a51b15;border:var(--line);border-radius:14px;padding:12px 18px;font-weight:700;box-shadow:0 5px 0 var(--ink);transition:transform .2s,visibility .2s}
+#toast.on{transform:translate(-50%,0);visibility:visible}
+#boom{position:fixed;inset:0;z-index:9;display:none;place-items:center;pointer-events:none;overflow:hidden}
+#boom.on{display:grid;grid-template:100%/100%}
+#boom>*{grid-area:1/1}
+#boom svg{width:min(130vw,900px);max-height:120vh;animation:blast .35s cubic-bezier(.2,.9,.3,1.3) backwards}
+#boom div{text-align:center;color:var(--ink);animation:blast .35s .08s cubic-bezier(.2,.9,.3,1.3) backwards;max-width:min(60vw,400px)}
+#boom b{display:block;font:400 clamp(56px,13vw,116px)/1 var(--display)}
+#boom span{font-size:20px;font-weight:800;overflow-wrap:anywhere}
+@keyframes blast{from{transform:scale(0) rotate(-25deg)}}
+
+@media(max-width:820px){
+ .container{padding:20px 16px 32px}
+ .home-grid{grid-template-columns:minmax(0,1fr);gap:24px;min-height:0}
+ body[data-screen=home]::before{background:repeating-conic-gradient(from 4deg at 50% 32%,var(--tomato) 0 10deg,var(--tomato-2) 10deg 20deg)}
+ .logo{font-size:clamp(50px,17vw,96px)}
+ .mascot{width:min(48%,210px)}
+ .hero p{font-size:18px;margin-top:8px}
 }
+@media(max-width:600px){
+ .sheet{padding:22px 18px}
+ .seats{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;margin:0 -16px;padding:4px 16px 10px;scrollbar-width:none}
+ .seats .player{flex:none;max-width:200px}
+ .turn-banner{margin-top:14px}
+ .deck-area{padding:20px 0 18px}
+ .deck-card{width:112px;height:156px}
+ #draw svg{width:58px}
+ .hand{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:16px 16px 14px;scroll-snap-type:x proximity;scroll-padding:16px}
+ .card{width:136px;scroll-snap-align:start}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body data-screen="home">
+
+<!-- Mascot, reused on the home screen and the draw pile -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="puzzy" viewBox="40 -62 250 330">
+  <path d="M140 42C138 8 172 14 182 -4S196 -26 212 -28" fill="none" stroke="#26123a" stroke-width="13" stroke-linecap="round"/>
+  <path d="M140 42C138 8 172 14 182 -4S196 -26 212 -28" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="7 8"/>
+  <path class="body" d="M72 90H110C122 90 118 78 113 70C104 52 118 38 140 38C162 38 176 52 167 70C162 78 158 90 170 90H208Q220 90 220 102V140C220 152 232 148 240 143C258 134 272 148 272 170C272 192 258 206 240 197C232 192 220 188 220 200V238Q220 250 208 250H72Q60 250 60 238V200C60 188 72 192 80 197C98 206 112 192 112 170C112 148 98 134 80 143C72 148 60 152 60 140V102Q60 90 72 90Z" fill="#ffcb2e" stroke="#26123a" stroke-width="8" stroke-linejoin="round"/>
+  <g stroke="#26123a" stroke-width="6"><circle cx="143" cy="150" r="21" fill="#fff"/><circle cx="191" cy="146" r="25" fill="#fff"/></g>
+  <circle cx="148" cy="139" r="7" fill="#26123a"/><circle cx="196" cy="132" r="8" fill="#26123a"/>
+  <path d="M138 208q8-14 16 0t16 0 16 0 14-4" fill="none" stroke="#26123a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M84 104c-9 13-9 20 0 20s9-7 0-20Z" fill="#6fcbff" stroke="#26123a" stroke-width="4"/>
+ </symbol>
+ <symbol id="fizz" viewBox="-40 -40 80 80">
+  <path d="M0-36 8-13 29-24 17-4 37 6 14 11 17 34 0 18-17 34-14 11-37 6-17-4-29-24-8-13Z" fill="#fff" stroke="#26123a" stroke-width="6" stroke-linejoin="round"/>
+ </symbol>
+</svg>
+
 <div class="container">
 
-<header>
- <div class="logo">💥 <b>EXPLODING</b> <span>PUZZIES</span></div>
- <div class="subtitle">Gather your friends. Prepare for chaos.</div>
-</header>
-
-<section class="panel" id="home">
- <h2>🎮 Enter the madness!</h2>
- <p class="muted">Create a private room or join your friends.</p>
-
- <label for="name">PLAYER NAME</label>
- <input id="name" maxlength="20" placeholder="What should we call you?">
- <button class="primary full" id="create">✨ Create private room</button>
-
- <p class="center muted">— OR JOIN YOUR FRIENDS —</p>
- <label for="codeInput">ROOM INVITATION CODE</label>
- <input id="codeInput" maxlength="6" placeholder="ABC123">
- <button class="secondary full" id="join">🚀 Join room</button>
-
- <p id="status">Connecting...</p>
- <p class="small center">Private rooms · Guest sign-in · No password required</p>
-</section>
-
-<section class="panel" id="lobby">
- <div class="row">
-  <div><h2>🎉 The party is gathering!</h2><p class="muted">Invite your friends to join.</p></div>
-  <span class="pill" id="lobbyCount">0 PLAYERS</span>
- </div>
-
- <div class="codebox">
-  <div class="small">INVITATION CODE</div>
-  <div class="code" id="roomCode">------</div>
-  <button class="yellow" id="copy">📋 Copy code</button>
- </div>
-
- <div class="row">
-  <h3>👾 Players</h3>
-  <span class="small" id="lobbyState">Waiting for players</span>
- </div>
- <div class="player-grid" id="lobbyPlayers"></div>
- <button class="primary full" id="start" style="display:none">💥 START GAME</button>
- <div class="wait" id="waiting">⏳ Waiting for the host to start the game...</div>
- <p class="small center" id="lobbyError"></p>
-</section>
-
-<section class="panel" id="game">
- <div class="row">
-  <div><h2>💥 Exploding Puzzies</h2><div class="small">Room <span id="gameCode"></span></div></div>
-  <span class="pill" id="turnNumber">TURN 1</span>
- </div>
-
- <div class="game-layout">
-  <div class="table-area">
-   <div class="turn-banner" id="turnBanner">Loading game...</div>
-
-   <div class="deck-area">
-    <div>
-     <button class="deck-card" id="draw" title="Draw a card">💥<small>DRAW</small></button>
-     <div class="deck-count"><span id="deckCount">0</span> cards left</div>
-    </div>
-    <div class="deck-card discard" id="discardCard">🃏<small>DISCARD</small></div>
-   </div>
-
-   <div id="preview"></div>
-   <div class="notice" id="gameNotice">Your hand is private. Other players cannot see your cards.</div>
-
-   <div class="row">
-    <h3>🃏 Your hand</h3>
-    <span class="pill" id="handCount">0 CARDS</span>
-   </div>
-   <div class="hand" id="hand"></div>
-   <p class="small">Play an action card, or draw a card to end your turn. Safety Shields are used automatically against bombs.</p>
+<section id="home">
+ <div class="home-grid">
+  <div class="hero">
+   <h1 class="logo" aria-label="Exploding Puzzies"><span aria-hidden="true">Exploding</span><span aria-hidden="true"><i style="--y:3px;--r:-5deg">P</i><i style="--y:-3px;--r:4deg">u</i><i style="--y:4px;--r:-4deg">z</i><i style="--y:-4px;--r:6deg">z</i><i style="--y:2px;--r:-3deg">i</i><i style="--y:-2px;--r:5deg">e</i><i style="--y:5px;--r:9deg">s</i></span></h1>
+   <svg class="mascot" viewBox="40 -62 250 330" role="img" aria-label="A nervous puzzle piece with a lit fuse"><use href="#puzzy" x="40" y="-62" width="250" height="330"/><g class="spark"><use href="#fizz" x="178" y="-66" width="76" height="76"/></g></svg>
+   <p>Draw cards. Dodge bombs. Outlast your friends.</p>
   </div>
 
-  <aside class="sidebar">
-   <h3>Players</h3>
-   <div id="gamePlayers"></div>
-   <hr style="border-color:#ffffff20">
-   <h3>Game activity</h3>
-   <div class="log" id="activity">The game has begun!</div>
-  </aside>
+  <div class="sheet">
+   <h2>Who's playing?</h2>
+   <label for="name">Your name</label>
+   <input id="name" maxlength="20" placeholder="What should we call you?" autocomplete="nickname">
+   <button class="btn primary big full" id="create">Create a room</button>
+
+   <div class="or">or join your friends</div>
+   <label for="codeInput">Room code</label>
+   <div class="join-row">
+    <input id="codeInput" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button class="btn dark" id="join">Join room</button>
+   </div>
+
+   <p id="status" role="status">Connecting...</p>
+   <p class="fine">Rooms are private. You play as a guest, no password needed.</p>
+  </div>
  </div>
 </section>
 
-<section class="panel center" id="finished">
- <div class="winner" id="winnerTitle">🏆 Winner!</div>
- <p class="muted" id="winnerMessage"></p>
- <p class="small">Start a new room for another round.</p>
- <button class="secondary" onclick="location.reload()">Back to home</button>
+<section id="lobby">
+ <div class="lobby-wrap">
+  <h2>Gather your victims</h2>
+  <div class="sheet">
+   <div class="invite">
+    <div><div>Share this code with your friends</div><div class="code" id="roomCode">------</div></div>
+    <button class="btn" id="copy">Copy code</button>
+   </div>
+   <div class="row"><h3 id="lobbyCount">0 players</h3><span class="small" id="lobbyState">Waiting for players</span></div>
+   <div class="player-grid" id="lobbyPlayers"></div>
+   <button class="btn primary big" id="start" style="display:none">Start game</button>
+   <div class="wait" id="waiting">Waiting for the host to start the game...</div>
+   <p id="lobbyError" role="alert"></p>
+  </div>
+ </div>
 </section>
 
+<section id="game">
+ <div class="game-top">
+  <div><h2>Exploding Puzzies</h2><div class="small">Room <span id="gameCode"></span></div></div>
+  <span id="turnNumber">Turn 1</span>
+ </div>
+ <div class="seats" id="gamePlayers"></div>
+ <div class="turn-banner" id="turnBanner" aria-live="polite">Loading game...</div>
+ <p class="notice" id="gameNotice">Your hand is private. Other players cannot see your cards.</p>
+
+ <div class="deck-area">
+  <div class="pile">
+   <button class="deck-card" id="draw"><svg viewBox="40 -62 250 330" aria-hidden="true"><use href="#puzzy" x="40" y="-62" width="250" height="330"/><g class="spark"><use href="#fizz" x="178" y="-66" width="76" height="76"/></g></svg><span class="label">Draw</span></button>
+   <p style="margin-top:28px"><span id="deckCount">0</span> cards left</p>
+  </div>
+  <div class="pile">
+   <div class="deck-card discard" id="discardCard"><small>Discard pile</small></div>
+  </div>
+ </div>
+ <div id="preview"></div>
+
+ <div class="row hand-head"><h3>Your hand</h3><span class="small" id="handCount">0 cards</span></div>
+ <div class="hand" id="hand"></div>
+ <p class="help">Play an action card, or draw a card to end your turn. Safety Shields are used automatically against bombs.</p>
+
+ <aside class="activity">
+  <h3>Game activity</h3>
+  <div class="log" id="activity">The game has begun!</div>
+ </aside>
+</section>
+
+<section id="finished">
+ <div class="trophy" aria-hidden="true">🏆</div>
+ <div class="winner" id="winnerTitle">Winner!</div>
+ <p id="winnerMessage"></p>
+ <p>Start a new room for another round.</p>
+ <button class="btn big" onclick="location.reload()">Back to home</button>
+</section>
+
+</div>
+
+<dialog id="stealDialog" aria-labelledby="stealTitle">
+ <h2 id="stealTitle">Steal from who?</h2>
+ <div id="stealChoices"></div>
+ <button class="btn dark full" id="stealCancel">Keep my card</button>
+</dialog>
+<div id="toast" role="alert"></div>
+<div id="boom" aria-hidden="true">
+ <svg viewBox="-100 -100 200 200"><path id="blastShape" fill="#ffcb2e" stroke="#26123a" stroke-width="3" stroke-linejoin="round"/></svg>
+ <div><b>Boom!</b><span id="boomName"></span></div>
 </div>
 
 <script>
@@ -260,13 +386,69 @@ const cardInfo = {
 
 function setStatus(message, error = false) {
     $("status").textContent = message;
-    $("status").style.color = error ? "#ff9292" : "#76f0e2";
+    $("status").style.color = error ? "#b3201a" : "#0b6a5c";
 }
 
 function show(id) {
+    if (document.body.dataset.screen !== id) {
+        document.body.dataset.screen = id;
+        window.scrollTo(0, 0);
+        document.title = "Exploding Puzzies 💥";
+    }
+
     ["home", "lobby", "game", "finished"].forEach(x => {
         $(x).style.display = x === id ? "block" : "none";
     });
+}
+
+// Short error message that stays visible on top of the game
+let toastTimer = null;
+
+function toast(message) {
+    $("toast").textContent = message;
+    $("toast").classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $("toast").classList.remove("on"), 4500);
+}
+
+// Jagged explosion shape
+$("blastShape").setAttribute("d", "M" + Array.from({ length: 32 }, (_, i) => {
+    const a = i / 32 * Math.PI * 2;
+    const rad = i % 2 ? 66 : 84 + (i * 7 % 5) * 3;
+    return (Math.cos(a) * rad).toFixed(1) + " " + (Math.sin(a) * rad).toFixed(1);
+}).join("L") + "Z");
+
+let boomTimer = null;
+
+function boom(names) {
+    $("boomName").textContent = names.join(" and ") + (names.length > 1 ? " are out" : " is out");
+    $("boom").classList.add("on");
+    clearTimeout(boomTimer);
+    boomTimer = setTimeout(() => $("boom").classList.remove("on"), 1900);
+}
+
+// Explode when someone is newly eliminated
+let knownOut = null;
+
+function checkEliminations(v) {
+    const out = v.players.filter(p => p.eliminated);
+
+    if (knownOut) {
+        const fresh = out.filter(p => !knownOut.has(p.user_id));
+        if (fresh.length) boom(fresh.map(p => p.display_name));
+    }
+
+    knownOut = new Set(out.map(p => p.user_id));
+}
+
+// Marks cards that were not in the hand at the last render, so only those are dealt in
+let lastHand = [];
+
+function newCardFlags(hand) {
+    const left = {};
+    lastHand.forEach(t => left[t] = (left[t] || 0) + 1);
+    lastHand = hand.map(c => c.type);
+    return lastHand.map(t => left[t] > 0 ? (left[t]--, false) : true);
 }
 
 function myTurn(v) {
@@ -448,7 +630,7 @@ async function refreshLobby() {
         if (p.user_id === room.host_id) {
             const tag = document.createElement("div");
             tag.className = "tag";
-            tag.textContent = "👑 HOST";
+            tag.textContent = "👑 Host";
             info.appendChild(tag);
         }
 
@@ -457,7 +639,7 @@ async function refreshLobby() {
     });
 
     $("lobbyCount").textContent =
-        players.length + (players.length === 1 ? " PLAYER" : " PLAYERS");
+        players.length + (players.length === 1 ? " player" : " players");
 
     $("start").style.display =
         isHost && room.status === "waiting" ? "block" : "none";
@@ -466,7 +648,7 @@ async function refreshLobby() {
         !isHost && room.status === "waiting" ? "block" : "none";
 
     $("lobbyState").textContent =
-        room.status === "waiting" ? "Waiting for host" : room.status.toUpperCase();
+        room.status === "waiting" ? "Waiting for host" : "Game " + room.status;
 
     // IMPORTANT: Switch to game when the room is playing.
     if (room.status === "playing" || room.status === "finished") {
@@ -478,7 +660,7 @@ async function refreshLobby() {
 async function startGame() {
     try {
         $("start").disabled = true;
-        $("start").textContent = "STARTING...";
+        $("start").textContent = "Starting...";
 
         const { data, error } = await db.rpc("start_game", {
             p_room_id: roomId
@@ -496,7 +678,7 @@ async function startGame() {
         console.error("Start game error:", e);
     } finally {
         $("start").disabled = false;
-        $("start").textContent = "💥 START GAME";
+        $("start").textContent = "Start game";
     }
 }
 
@@ -516,6 +698,7 @@ async function loadGame() {
     const v = await getView();
 
     view = v;
+    checkEliminations(v);
 
     // The SQL game_view returns winner_id, not room_status.
     if (v.winner_id) {
@@ -536,19 +719,40 @@ function renderFinished(v) {
     );
 
     $("winnerTitle").textContent = winner
-        ? "🏆 " + winner.display_name + " WINS!"
-        : "🏆 GAME OVER";
+        ? winner.display_name + " wins!"
+        : "Game over";
 
     $("winnerMessage").textContent =
         "Congratulations! The last player standing wins Exploding Puzzies.";
 }
 
 // RENDER GAME
+let lastRender = "";
+
+// Lock or unlock the draw pile and cards without redrawing them
+function updateButtons(v) {
+    $("draw").disabled =
+        !myTurn(v) || busy || v.eliminated || v.deck_count === 0;
+
+    $("hand").querySelectorAll(".card").forEach(b => {
+        b.disabled = busy || !b.classList.contains("playable");
+    });
+}
+
 function renderGame(v) {
+    // Polling calls this every few seconds: skip it when nothing changed,
+    // so cards don't flicker or lose focus and the hand keeps its scroll position.
+    const signature = JSON.stringify(v);
+    if (signature === lastRender) {
+        updateButtons(v);
+        return;
+    }
+    lastRender = signature;
+
     const isMyTurn = myTurn(v);
 
     $("gameCode").textContent = roomCode;
-    $("turnNumber").textContent = "TURN " + v.turn_number;
+    $("turnNumber").textContent = "Turn " + v.turn_number;
     $("deckCount").textContent = v.deck_count;
 
     const active = v.players.find(
@@ -557,10 +761,10 @@ function renderGame(v) {
 
     if (v.eliminated) {
         $("turnBanner").textContent =
-            "💀 You have been eliminated. Watch the game!";
+            "💀 You blew up!";
     } else if (isMyTurn) {
         $("turnBanner").textContent =
-            "✨ YOUR TURN — play a card or draw!";
+            "Your turn!";
     } else {
         $("turnBanner").textContent =
             active ? active.display_name + "'s turn" : "Waiting for next turn";
@@ -569,13 +773,19 @@ function renderGame(v) {
     $("draw").disabled =
         !isMyTurn || busy || v.eliminated || v.deck_count === 0;
 
-    $("draw").style.opacity = isMyTurn ? "1" : ".45";
+    $("game").classList.toggle("my-turn", isMyTurn && !v.eliminated);
+    document.title = isMyTurn && !v.eliminated
+        ? "Your turn! 💥 Exploding Puzzies"
+        : "Exploding Puzzies 💥";
 
     // PLAYER HAND
+    const isNew = newCardFlags(v.hand);
+    const handScroll = $("hand").scrollLeft;
+    let dealt = 0;
     $("hand").innerHTML = "";
 
     $("handCount").textContent =
-        v.hand.length + " CARDS";
+        v.hand.length + (v.hand.length === 1 ? " card" : " cards");
 
     v.hand.forEach((card, index) => {
         const b = document.createElement("button");
@@ -586,6 +796,13 @@ function renderGame(v) {
             !["shield", "bomb"].includes(card.type);
 
         b.className = "card" + (playable ? " playable" : "");
+        b.dataset.type = card.type;
+
+        if (isNew[index]) {
+            b.classList.add("is-new");
+            b.style.setProperty("--i", dealt++);
+        }
+
         b.disabled = !playable || busy;
 
         const info = cardInfo[card.type] || {};
@@ -608,19 +825,23 @@ function renderGame(v) {
         $("hand").appendChild(b);
     });
 
+    $("hand").scrollLeft = handScroll;
+
     // DISCARD PILE
     const top = v.discard_top;
+    $("discardCard").classList.toggle("filled", !!top);
+    $("discardCard").dataset.type = top ? top.type : "";
     $("discardCard").innerHTML = "";
 
     const discardEmoji = document.createElement("span");
     discardEmoji.textContent = top
         ? (cardInfo[top.type]?.emoji || "🃏")
-        : "🃏";
+        : "";
 
     const discardName = document.createElement("small");
     discardName.textContent = top
         ? top.name
-        : "DISCARD";
+        : "Discard pile";
 
     $("discardCard").append(discardEmoji, discardName);
 
@@ -634,7 +855,7 @@ function renderGame(v) {
             v.preview.map(c => {
                 const info = cardInfo[c.type] || {};
                 return (info.emoji || "🃏") + " " + c.name;
-            }).join(" · ");
+            }).join(", ");
     }
 
     // PLAYERS SIDEBAR
@@ -662,9 +883,8 @@ function renderGame(v) {
         sub.className = "small";
 
         sub.textContent = p.eliminated
-            ? "ELIMINATED"
-            : p.card_count + " cards" +
-              (p.user_id === v.current_turn ? " · TURN" : "");
+            ? "Exploded"
+            : p.card_count + (p.card_count === 1 ? " card" : " cards");
 
         info.append(nm, sub);
         el.append(av, info);
@@ -675,11 +895,11 @@ function renderGame(v) {
     // GAME NOTICE
     if (v.eliminated) {
         $("gameNotice").textContent =
-            "💀 You are out! Watch the remaining players.";
+            "You are out. Watch the remaining players.";
     } else if (isMyTurn) {
         $("gameNotice").textContent = v.pending_draw > 0
             ? "⚡ Double Trouble! Draw two cards."
-            : "It's your turn. Play an action or draw a card.";
+            : "Play an action or draw a card.";
     } else {
         $("gameNotice").textContent =
             "Your hand is private. Other players cannot see your cards.";
@@ -694,6 +914,7 @@ async function refreshGame() {
         const v = await getView();
 
         view = v;
+        checkEliminations(v);
 
         if (v.winner_id) {
             renderFinished(v);
@@ -703,7 +924,7 @@ async function refreshGame() {
         }
 
     } catch (e) {
-        $("gameNotice").textContent = e.message;
+        toast(e.message);
         console.error("Game refresh error:", e);
     }
 }
@@ -727,7 +948,7 @@ async function doAction(fn, args) {
         await refreshGame();
 
     } catch (e) {
-        $("gameNotice").textContent = e.message;
+        toast(e.message);
         console.error("Game action error:", e);
 
     } finally {
@@ -737,6 +958,44 @@ async function doAction(fn, args) {
             renderGame(view);
         }
     }
+}
+
+// CHOOSE WHO TO STEAL FROM (resolves to a user_id, or null if cancelled)
+function pickVictim(choices) {
+    return new Promise(resolve => {
+        const dialog = $("stealDialog");
+        let picked = null;
+
+        $("stealChoices").innerHTML = "";
+
+        choices.forEach(p => {
+            const b = document.createElement("button");
+            b.className = "btn victim";
+
+            const av = document.createElement("span");
+            av.className = "avatar";
+            av.textContent = emojis[view.players.indexOf(p) % emojis.length];
+
+            const nm = document.createElement("span");
+            nm.className = "player-name";
+            nm.textContent = p.display_name;
+
+            const count = document.createElement("span");
+            count.className = "small";
+            count.textContent = p.card_count + (p.card_count === 1 ? " card" : " cards");
+
+            b.append(av, nm, count);
+            b.addEventListener("click", () => {
+                picked = p.user_id;
+                dialog.close();
+            });
+            $("stealChoices").appendChild(b);
+        });
+
+        $("stealCancel").onclick = () => dialog.close();
+        dialog.addEventListener("close", () => resolve(picked), { once: true });
+        dialog.showModal();
+    });
 }
 
 // PLAY CARD
@@ -751,29 +1010,13 @@ async function playCard(card, cardIndex) {
         );
 
         if (!choices.length) {
-            $("gameNotice").textContent =
-                "No player has a card to steal.";
+            toast("No player has a card to steal.");
             return;
         }
 
-        const chosen = prompt(
-            "Enter the exact name of the player to steal from:\n" +
-            choices.map(p => p.display_name).join("\n")
-        );
+        target = await pickVictim(choices);
 
-        if (chosen === null) return;
-
-        const found = choices.find(p =>
-            p.display_name.toLowerCase() === chosen.trim().toLowerCase()
-        );
-
-        if (!found) {
-            $("gameNotice").textContent =
-                "Player name not found. Try again.";
-            return;
-        }
-
-        target = found.user_id;
+        if (!target) return;
     }
 
     // IMPORTANT: SQL expects p_card_index, not p_card_id.
@@ -808,7 +1051,8 @@ $("codeInput").addEventListener("input", () => {
 $("copy").addEventListener("click", async () => {
     try {
         await navigator.clipboard.writeText(roomCode);
-        $("copy").textContent = "✅ Copied!";
+        $("copy").textContent = "Copied!";
+        setTimeout(() => $("copy").textContent = "Copy code", 2000);
     } catch {
         alert("Room code: " + roomCode);
     }
@@ -818,7 +1062,7 @@ $("copy").addEventListener("click", async () => {
 (async () => {
     try {
         await login();
-        setStatus("✨ Connected! Create a room or join friends.");
+        setStatus("Connected! Create a room or join friends.");
     } catch (e) {
         setStatus("Connection error: " + e.message, true);
         console.error(e);
