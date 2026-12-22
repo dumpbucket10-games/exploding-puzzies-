@@ -157,10 +157,31 @@ input:focus{outline:4px solid var(--sun);outline-offset:0}
 .card:disabled{cursor:not-allowed;background:#dbe6e4}
 .card.is-new{animation:deal .38s cubic-bezier(.2,.9,.3,1.2) backwards;animation-delay:calc(var(--i,0)*55ms)}
 @keyframes deal{from{transform:translateY(-130px) rotate(-14deg);opacity:0}}
-[data-type=skip]{--c:#6fcbff}[data-type=reverse]{--c:#4fd6b8}[data-type=spyglass]{--c:#dca6ff}
-[data-type=steal]{--c:#ff9d5c}[data-type=shuffle]{--c:#a5dd6a}[data-type=double]{--c:#8c9dff}
-[data-type=shield]{--c:#ff9cc6}[data-type=bomb]{--c:#ff5a3c}
-.help{color:var(--mint);font-size:15px;max-width:70ch}
+[data-type=skip]{--c:#6fcbff}[data-type=double]{--c:#8c9dff}[data-type=favor]{--c:#ff9d5c}
+[data-type=shuffle]{--c:#a5dd6a}[data-type=spyglass]{--c:#dca6ff}[data-type=nope]{--c:#ff8577}
+[data-type=shield]{--c:#ff9cc6}[data-type=bomb]{--c:#ff5a3c}[data-type^=cat]{--c:#ffe08a}
+.card.selected,.card.selected:hover:not(:disabled){transform:translateY(-14px);background:var(--sun);box-shadow:0 19px 0 #0003}
+
+/* Bar at the bottom: play the selected cards, answer a Favor, or Nope */
+#game{padding-bottom:120px}
+#bar{position:fixed;left:50%;bottom:14px;z-index:4;transform:translateX(-50%);width:min(680px,calc(100vw - 24px));display:none;
+ align-items:center;gap:10px 18px;background:#fff;color:var(--ink);border:var(--line);border-radius:20px;padding:14px 16px 17px 20px;box-shadow:0 7px 0 var(--ink)}
+#bar.on{display:flex}
+#barText{flex:1;min-width:0;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+#barButtons{display:flex;gap:10px;flex:none}
+#bar .btn{padding:11px 18px}
+#bar .btn.nope{background:var(--tomato);font:400 22px/1.2 var(--display)}
+#timer{position:absolute;left:16px;right:16px;bottom:6px;height:5px;border-radius:3px;background:var(--tomato);transform-origin:left;display:none}
+.option{display:flex;align-items:center;gap:10px;font-weight:600;margin:0 0 18px;cursor:pointer}
+.option input{width:24px;height:24px;flex:none;accent-color:var(--ink);margin:0}
+input[type=range]{padding:0;border:0;border-radius:8px;height:34px;accent-color:var(--tomato);background:none}
+.ends{display:flex;justify-content:space-between;font-weight:600;color:var(--soft);margin-bottom:6px}
+#bombPlace{font:400 22px/1.2 var(--display);margin:14px 0 8px}
+#pickOptions{max-height:52vh;overflow:auto;padding:0 2px 6px}
+.rules{margin-top:20px;color:var(--mint)}
+.rules summary{cursor:pointer;font-weight:700;color:#fff;font-size:17px}
+.rules ul{margin:10px 0 0;padding-left:20px;max-width:75ch}
+.rules li{margin-bottom:6px}
 .activity{margin-top:28px;background:var(--table-2);border-radius:16px;padding:16px 20px}
 .activity h3{font-size:20px;margin-bottom:6px}
 .log{color:var(--mint);max-height:150px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -180,8 +201,9 @@ dialog h2{font-size:28px;margin-bottom:16px}
 .victim:hover{background:#ffe0cc}
 .victim .small{margin-left:auto;font-weight:600;flex:none}
 .victim .player-name{min-width:0}
-#toast{position:fixed;left:50%;bottom:22px;z-index:5;transform:translate(-50%,160%);visibility:hidden;width:max-content;max-width:calc(100vw - 32px);
- background:#fff;color:#a51b15;border:var(--line);border-radius:14px;padding:12px 18px;font-weight:700;box-shadow:0 5px 0 var(--ink);transition:transform .2s,visibility .2s}
+#toast{position:fixed;left:50%;top:18px;z-index:5;transform:translate(-50%,-200%);visibility:hidden;width:max-content;max-width:calc(100vw - 32px);
+ background:#fff;color:var(--ink);border:var(--line);border-radius:14px;padding:12px 18px;font-weight:700;box-shadow:0 5px 0 var(--ink);transition:transform .2s,visibility .2s}
+#toast.error{color:#a51b15}
 #toast.on{transform:translate(-50%,0);visibility:visible}
 #boom{position:fixed;inset:0;z-index:9;display:none;place-items:center;pointer-events:none;overflow:hidden}
 #boom.on{display:grid;grid-template:100%/100%}
@@ -210,6 +232,11 @@ dialog h2{font-size:28px;margin-bottom:16px}
  #draw svg{width:58px}
  .hand{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:16px 16px 14px;scroll-snap-type:x proximity;scroll-padding:16px}
  .card{width:136px;scroll-snap-align:start}
+ .hand{padding-top:22px}
+ #bar{flex-wrap:wrap;padding:12px 14px 18px}
+ #barText{flex-basis:100%}
+ #barButtons{width:100%}
+ #barButtons .btn{flex:1}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -271,6 +298,7 @@ dialog h2{font-size:28px;margin-bottom:16px}
    </div>
    <div class="row"><h3 id="lobbyCount">0 players</h3><span class="small" id="lobbyState">Waiting for players</span></div>
    <div class="player-grid" id="lobbyPlayers"></div>
+   <label class="option" id="fastOption" style="display:none"><input type="checkbox" id="fast"> Faster game: leave out a random third of the pile</label>
    <button class="btn primary big" id="start" style="display:none">Start game</button>
    <div class="wait" id="waiting">Waiting for the host to start the game...</div>
    <p id="lobbyError" role="alert"></p>
@@ -300,12 +328,25 @@ dialog h2{font-size:28px;margin-bottom:16px}
 
  <div class="row hand-head"><h3>Your hand</h3><span class="small" id="handCount">0 cards</span></div>
  <div class="hand" id="hand"></div>
- <p class="help">Play an action card, or draw a card to end your turn. Safety Shields are used automatically against bombs.</p>
+ <details class="rules">
+  <summary>How to play</summary>
+  <ul>
+   <li>On your turn, play as many cards as you like, or none. Then draw a card to end your turn.</li>
+   <li>Draw a bomb without a Shield and you are out. With a Shield, you hide the bomb back in the pile wherever you want.</li>
+   <li>Two matching cards of any kind: take a random card from a player.</li>
+   <li>Three matching cards: name a card. If that player has it, it is yours.</li>
+   <li>Anyone can Nope a card or combo, even when it is not their turn. A Nope can be Noped too.</li>
+   <li>Attacked with Double Trouble? Play your own, and the next player takes all your remaining turns plus two more.</li>
+   <li>The last player left wins.</li>
+  </ul>
+ </details>
 
  <aside class="activity">
   <h3>Game activity</h3>
   <div class="log" id="activity">The game has begun!</div>
  </aside>
+
+ <div id="bar"><div id="barText" aria-live="polite"></div><div id="barButtons"></div><div id="timer"></div></div>
 </section>
 
 <section id="finished">
@@ -318,10 +359,18 @@ dialog h2{font-size:28px;margin-bottom:16px}
 
 </div>
 
-<dialog id="stealDialog" aria-labelledby="stealTitle">
- <h2 id="stealTitle">Steal from who?</h2>
- <div id="stealChoices"></div>
- <button class="btn dark full" id="stealCancel">Keep my card</button>
+<dialog id="pickDialog" aria-labelledby="pickTitle">
+ <h2 id="pickTitle"></h2>
+ <div id="pickOptions"></div>
+ <button class="btn dark full" id="pickCancel">Keep my cards</button>
+</dialog>
+<dialog id="bombDialog" aria-labelledby="bombTitle">
+ <h2 id="bombTitle">Your Shield saved you!</h2>
+ <p>Hide the bomb in the draw pile. Nobody else sees where.</p>
+ <div id="bombPlace"></div>
+ <input type="range" id="bombSlider" min="0" step="1" aria-labelledby="bombPlace">
+ <div class="ends"><span>Top</span><span>Bottom</span></div>
+ <button class="btn primary big full" id="bombHide">Hide the bomb</button>
 </dialog>
 <div id="toast" role="alert"></div>
 <div id="boom" aria-hidden="true">
@@ -349,40 +398,25 @@ let isHost = false;
 
 const emojis = ["🐱", "🦊", "🐸", "🐼", "🐙", "🦄", "🐵", "🐧", "🐹", "🐯"];
 
+// Also the order in which cards are sorted in the hand
 const cardInfo = {
-    skip: {
-        emoji: "⏭️",
-        description: "Skip your turn and pass play to the next player."
-    },
-    reverse: {
-        emoji: "🔄",
-        description: "Reverse the direction of play."
-    },
-    spyglass: {
-        emoji: "🔮",
-        description: "Look at the next three cards in the deck."
-    },
-    steal: {
-        emoji: "🦝",
-        description: "Steal one random card from another player."
-    },
-    shuffle: {
-        emoji: "🌪️",
-        description: "Shuffle the remaining deck."
-    },
-    double: {
-        emoji: "⚡",
-        description: "The next player must draw two cards."
-    },
-    shield: {
-        emoji: "🛡️",
-        description: "Automatically defuses a bomb."
-    },
-    bomb: {
-        emoji: "💣",
-        description: "A dangerous bomb!"
-    }
+    shield: { name: "Shield", emoji: "🛡️", description: "Saves you from a bomb. Used automatically." },
+    nope: { name: "Nope", emoji: "✋", description: "Cancel another player's card, at any time." },
+    skip: { name: "Skip", emoji: "⏭️", description: "End your turn without drawing." },
+    double: { name: "Double Trouble", emoji: "⚡", description: "End your turn. The next player takes two turns." },
+    spyglass: { name: "Spyglass", emoji: "🔮", description: "Secretly see the top three cards." },
+    shuffle: { name: "Shuffle", emoji: "🌪️", description: "Shuffle the draw pile." },
+    favor: { name: "Favor", emoji: "🎁", description: "A player must give you a card they choose." },
+    cat_disco: { name: "Disco Puzzy", emoji: "🕺", description: "Collect two or three to steal a card." },
+    cat_noodle: { name: "Noodle Puzzy", emoji: "🍜", description: "Collect two or three to steal a card." },
+    cat_cactus: { name: "Cactus Puzzy", emoji: "🌵", description: "Collect two or three to steal a card." },
+    cat_sleepy: { name: "Sleepy Puzzy", emoji: "😴", description: "Collect two or three to steal a card." },
+    cat_rocket: { name: "Rocket Puzzy", emoji: "🚀", description: "Collect two or three to steal a card." },
+    bomb: { name: "Bomb", emoji: "💣", description: "Boom!" }
 };
+
+const cardOrder = Object.keys(cardInfo);
+const playsAlone = ["skip", "double", "spyglass", "shuffle", "favor"];
 
 function setStatus(message, error = false) {
     $("status").textContent = message;
@@ -401,10 +435,11 @@ function show(id) {
     });
 }
 
-// Short error message that stays visible on top of the game
+// Short message on top of the game, red for errors
 let toastTimer = null;
 
-function toast(message) {
+function toast(message, error = true) {
+    $("toast").classList.toggle("error", error);
     $("toast").textContent = message;
     $("toast").classList.add("on");
     clearTimeout(toastTimer);
@@ -571,15 +606,23 @@ async function enterRoom(id, code) {
             table: "rooms",
             filter: "id=eq." + id
         }, () => refreshLobby().catch(showError))
+        // Other players tell us when they did something, so Nopes arrive in time
+        .on("broadcast", { event: "changed" }, () => {
+            if (document.body.dataset.screen === "game") refreshGame();
+            else refreshLobby().catch(showError);
+        })
         .subscribe();
 
     if (pollTimer) clearInterval(pollTimer);
 
+    let tick = 0;
+
     pollTimer = setInterval(() => {
-        if (roomId) {
-            refreshLobby().catch(() => {});
-        }
-    }, 3500);
+        const screen = document.body.dataset.screen;
+
+        if (screen === "game") refreshGame();
+        else if (screen === "lobby" && ++tick % 3 === 0) refreshLobby().catch(() => {});
+    }, 1200);
 }
 
 function showError(e) {
@@ -639,7 +682,11 @@ async function refreshLobby() {
     });
 
     $("lobbyCount").textContent =
-        players.length + (players.length === 1 ? " player" : " players");
+        players.length + " of 5 players";
+
+    $("start").disabled = players.length < 2;
+    $("fastOption").style.display =
+        isHost && room.status === "waiting" && players.length <= 3 ? "flex" : "none";
 
     $("start").style.display =
         isHost && room.status === "waiting" ? "block" : "none";
@@ -648,7 +695,8 @@ async function refreshLobby() {
         !isHost && room.status === "waiting" ? "block" : "none";
 
     $("lobbyState").textContent =
-        room.status === "waiting" ? "Waiting for host" : "Game " + room.status;
+        room.status !== "waiting" ? "Game " + room.status
+        : players.length < 2 ? "You need at least 2 players" : "Ready to start";
 
     // IMPORTANT: Switch to game when the room is playing.
     if (room.status === "playing" || room.status === "finished") {
@@ -662,13 +710,14 @@ async function startGame() {
         $("start").disabled = true;
         $("start").textContent = "Starting...";
 
-        const { data, error } = await db.rpc("start_game", {
-            p_room_id: roomId
+        const { error } = await db.rpc("start_game", {
+            p_room_id: roomId,
+            p_fast: $("fast").checked
         });
 
         if (error) throw error;
 
-        console.log("Game started:", data);
+        tellOthers();
 
         // Immediately load the game after successful start.
         await loadGame();
@@ -693,21 +742,55 @@ async function getView() {
     return data;
 }
 
+// Let the other players' pages refresh right away
+function tellOthers() {
+    try {
+        channel?.send({ type: "broadcast", event: "changed", payload: {} })?.catch?.(() => {});
+    } catch { /* they still refresh by themselves every second */ }
+}
+
 // LOAD GAME
+let viewRequest = 0;
+let viewShown = 0;
+let seenNote;
+
 async function loadGame() {
+    const request = ++viewRequest;
     const v = await getView();
+
+    // A slower, older answer must not replace a newer one.
+    if (request < viewShown) return;
+    viewShown = request;
 
     view = v;
     checkEliminations(v);
 
-    // The SQL game_view returns winner_id, not room_status.
+    // Private message, for example which card you drew or lost
+    if (v.note && v.note.id !== seenNote) toast(v.note.text, false);
+    seenNote = v.note?.id;
+
     if (v.winner_id) {
+        clearInterval(pollTimer);
+        ["pickDialog", "bombDialog"].forEach(d => $(d).open && $(d).close());
         renderFinished(v);
         return;
     }
 
     show("game");
     renderGame(v);
+    startTimer(v);
+}
+
+async function refreshGame() {
+    if (!roomId) return;
+
+    try {
+        await loadGame();
+    } catch (e) {
+        $("gameNotice").textContent = "Connection problem. Trying again...";
+        lastRender = "";
+        console.error("Game refresh error:", e);
+    }
 }
 
 // WINNER SCREEN
@@ -726,207 +809,317 @@ function renderFinished(v) {
         "Congratulations! The last player standing wins Exploding Puzzies.";
 }
 
-// RENDER GAME
+// WHAT CAN I DO RIGHT NOW?
+const isMe = id => id === user?.id;
+const nameOf = (v, id) =>
+    isMe(id) ? "You" : v.players.find(p => p.user_id === id)?.display_name || "Someone";
+
+// Which cards may be tapped: "play" on my turn, "give" when I owe a Favor
+function mode(v) {
+    if (v.eliminated) return null;
+    if (v.pending?.kind === "favor" && isMe(v.pending.target)) return "give";
+    if (!v.pending && myTurn(v)) return "play";
+    return null;
+}
+
 let lastRender = "";
+let selected = []; // positions in v.hand
 
 // Lock or unlock the draw pile and cards without redrawing them
 function updateButtons(v) {
-    $("draw").disabled =
-        !myTurn(v) || busy || v.eliminated || v.deck_count === 0;
+    $("draw").disabled = mode(v) !== "play" || busy;
 
     $("hand").querySelectorAll(".card").forEach(b => {
-        b.disabled = busy || !b.classList.contains("playable");
+        const on = selected.includes(Number(b.dataset.index));
+        b.disabled = busy || !mode(v);
+        b.classList.toggle("selected", on);
+        b.setAttribute("aria-pressed", on);
     });
+
+    renderBar(v);
 }
 
+// RENDER GAME
 function renderGame(v) {
-    // Polling calls this every few seconds: skip it when nothing changed,
-    // so cards don't flicker or lose focus and the hand keeps its scroll position.
-    const signature = JSON.stringify(v);
+    // This runs every second: skip it when nothing changed, so cards
+    // don't flicker and the hand keeps its scroll position and selection.
+    const signature = JSON.stringify({
+        ...v, note: null, pending: v.pending && { ...v.pending, ms_left: 0 }
+    });
+
     if (signature === lastRender) {
         updateButtons(v);
         return;
     }
+
     lastRender = signature;
 
-    const isMyTurn = myTurn(v);
+    const isMyTurn = myTurn(v) && !v.eliminated;
+    const turns = v.turns_left;
 
-    $("gameCode").textContent = roomCode;
     $("turnNumber").textContent = "Turn " + v.turn_number;
     $("deckCount").textContent = v.deck_count;
-
-    const active = v.players.find(
-        p => p.user_id === v.current_turn
-    );
-
-    if (v.eliminated) {
-        $("turnBanner").textContent =
-            "💀 You blew up!";
-    } else if (isMyTurn) {
-        $("turnBanner").textContent =
-            "Your turn!";
-    } else {
-        $("turnBanner").textContent =
-            active ? active.display_name + "'s turn" : "Waiting for next turn";
-    }
-
-    $("draw").disabled =
-        !isMyTurn || busy || v.eliminated || v.deck_count === 0;
-
-    $("game").classList.toggle("my-turn", isMyTurn && !v.eliminated);
-    document.title = isMyTurn && !v.eliminated
+    $("game").classList.toggle("my-turn", isMyTurn);
+    document.title = isMyTurn
         ? "Your turn! 💥 Exploding Puzzies"
         : "Exploding Puzzies 💥";
 
-    // PLAYER HAND
-    const isNew = newCardFlags(v.hand);
-    const handScroll = $("hand").scrollLeft;
+    $("turnBanner").textContent = v.eliminated ? "💀 You blew up!"
+        : isMyTurn ? (turns > 1 ? "Your turn! Take " + turns + " turns" : "Your turn!")
+        : nameOf(v, v.current_turn) + "'s turn" + (turns > 1 ? ", " + turns + " to take" : "");
+
+    $("gameNotice").textContent = noticeText(v, isMyTurn);
+
+    renderHand(v);
+    renderDiscard(v);
+    renderPlayers(v);
+
+    // SPYGLASS PREVIEW, only visible to the player who used it
+    $("preview").style.display = v.preview?.length ? "block" : "none";
+    $("preview").textContent = "🔮 Next cards, top one first: " +
+        (v.preview || []).map(c => cardInfo[c.type]?.emoji + " " + c.name).join(", ");
+
+    $("activity").textContent = v.log.join("\n");
+
+    updateButtons(v);
+
+    // Ask where the bomb goes, also after a lost connection
+    const mustHide = v.pending?.kind === "bomb" && isMe(v.pending.actor);
+    if (mustHide && !$("bombDialog").open) askBombPlace(v);
+    if (!mustHide && $("bombDialog").open) $("bombDialog").close();
+}
+
+function noticeText(v, isMyTurn) {
+    const p = v.pending;
+
+    if (p?.kind === "bomb" && !isMe(p.actor)) {
+        return nameOf(v, p.actor) + " survived a bomb and is hiding it in the pile...";
+    }
+    if (p?.kind === "favor" && !isMe(p.target)) {
+        return nameOf(v, p.target) + " is choosing a card for " +
+            (isMe(p.actor) ? "you" : nameOf(v, p.actor)) + "...";
+    }
+    if (v.eliminated) return "You are out. Watch the remaining players.";
+    if (isMyTurn) return "Play as many cards as you like, then draw to end your turn.";
+    return "Keep an eye on your Nope cards.";
+}
+
+function renderHand(v) {
+    // Sorted so matching cards sit together. The server needs the original position.
+    const cards = v.hand
+        .map((card, index) => ({ ...card, index }))
+        .sort((a, b) => cardOrder.indexOf(a.type) - cardOrder.indexOf(b.type));
+
+    const handKey = JSON.stringify(v.hand);
+
+    if (handKey !== renderHand.key || !mode(v)) selected = [];
+    if (handKey === renderHand.key) return;
+    renderHand.key = handKey;
+
+    const isNew = newCardFlags(cards);
+    const scroll = $("hand").scrollLeft;
     let dealt = 0;
+
     $("hand").innerHTML = "";
+    $("handCount").textContent = cards.length + (cards.length === 1 ? " card" : " cards");
 
-    $("handCount").textContent =
-        v.hand.length + (v.hand.length === 1 ? " card" : " cards");
-
-    v.hand.forEach((card, index) => {
+    cards.forEach((card, i) => {
+        const info = cardInfo[card.type] || {};
         const b = document.createElement("button");
 
-        const playable =
-            isMyTurn &&
-            !v.eliminated &&
-            !["shield", "bomb"].includes(card.type);
-
-        b.className = "card" + (playable ? " playable" : "");
+        b.className = "card playable";
         b.dataset.type = card.type;
+        b.dataset.index = card.index;
 
-        if (isNew[index]) {
+        if (isNew[i]) {
             b.classList.add("is-new");
             b.style.setProperty("--i", dealt++);
         }
-
-        b.disabled = !playable || busy;
-
-        const info = cardInfo[card.type] || {};
 
         const em = document.createElement("span");
         em.className = "emoji";
         em.textContent = info.emoji || "🃏";
 
         const title = document.createElement("strong");
-        title.textContent = card.name || card.type;
+        title.textContent = card.name;
 
         const desc = document.createElement("small");
         desc.textContent = info.description || "";
 
         b.append(em, title, desc);
-
-        // IMPORTANT: Send the card's array index to SQL.
-        b.addEventListener("click", () => playCard(card, index));
-
+        b.addEventListener("click", () => toggleCard(card.index));
         $("hand").appendChild(b);
     });
 
-    $("hand").scrollLeft = handScroll;
+    $("hand").scrollLeft = scroll;
+}
 
-    // DISCARD PILE
+function renderDiscard(v) {
     const top = v.discard_top;
-    $("discardCard").classList.toggle("filled", !!top);
-    $("discardCard").dataset.type = top ? top.type : "";
-    $("discardCard").innerHTML = "";
+    const el = $("discardCard");
 
-    const discardEmoji = document.createElement("span");
-    discardEmoji.textContent = top
-        ? (cardInfo[top.type]?.emoji || "🃏")
-        : "";
+    el.classList.toggle("filled", !!top);
+    el.dataset.type = top ? top.type : "";
+    el.innerHTML = "";
 
-    const discardName = document.createElement("small");
-    discardName.textContent = top
-        ? top.name
-        : "Discard pile";
+    const emoji = document.createElement("span");
+    emoji.textContent = top ? cardInfo[top.type]?.emoji || "🃏" : "";
 
-    $("discardCard").append(discardEmoji, discardName);
+    const name = document.createElement("small");
+    name.textContent = top ? top.name : "Discard pile";
 
-    // SPYGLASS PREVIEW
-    $("preview").style.display =
-        v.preview?.length ? "block" : "none";
+    el.append(emoji, name);
+}
 
-    if (v.preview?.length) {
-        $("preview").textContent =
-            "🔮 Upcoming cards: " +
-            v.preview.map(c => {
-                const info = cardInfo[c.type] || {};
-                return (info.emoji || "🃏") + " " + c.name;
-            }).join(", ");
-    }
-
-    // PLAYERS SIDEBAR
+function renderPlayers(v) {
     $("gamePlayers").innerHTML = "";
 
     v.players.forEach((p, i) => {
         const el = document.createElement("div");
-
-        el.className =
-            "player" +
+        el.className = "player" +
             (p.user_id === v.current_turn ? " active" : "") +
             (p.eliminated ? " dead" : "");
 
         const av = document.createElement("div");
         av.className = "avatar";
-        av.textContent = emojis[i % emojis.length];
+        av.textContent = p.eliminated ? "💣" : emojis[i % emojis.length];
 
         const info = document.createElement("div");
 
         const nm = document.createElement("div");
         nm.className = "player-name";
-        nm.textContent = p.display_name;
+        nm.textContent = p.display_name + (isMe(p.user_id) ? " (you)" : "");
 
         const sub = document.createElement("div");
         sub.className = "small";
-
         sub.textContent = p.eliminated
             ? "Exploded"
             : p.card_count + (p.card_count === 1 ? " card" : " cards");
 
         info.append(nm, sub);
         el.append(av, info);
-
         $("gamePlayers").appendChild(el);
     });
-
-    // GAME NOTICE
-    if (v.eliminated) {
-        $("gameNotice").textContent =
-            "You are out. Watch the remaining players.";
-    } else if (isMyTurn) {
-        $("gameNotice").textContent = v.pending_draw > 0
-            ? "⚡ Double Trouble! Draw two cards."
-            : "Play an action or draw a card.";
-    } else {
-        $("gameNotice").textContent =
-            "Your hand is private. Other players cannot see your cards.";
-    }
 }
 
-// REFRESH GAME FOR BOTH PLAYERS
-async function refreshGame() {
-    if (!roomId) return;
+// SELECT CARDS: one card, or two or three that match
+function toggleCard(index) {
+    const type = view.hand[index].type;
 
-    try {
-        const v = await getView();
+    if (selected.includes(index)) {
+        selected = selected.filter(i => i !== index);
+    } else if (mode(view) === "play" && selected.length < 3 &&
+               selected.every(i => view.hand[i].type === type)) {
+        selected.push(index);
+    } else {
+        selected = [index];
+    }
 
-        view = v;
-        checkEliminations(v);
+    updateButtons(view);
+}
 
-        if (v.winner_id) {
-            renderFinished(v);
-        } else {
-            show("game");
-            renderGame(v);
+// BAR AT THE BOTTOM
+function renderBar(v) {
+    const p = v.pending;
+    const buttons = [];
+    let text = "";
+
+    if (p?.kind === "action") {
+        const cancelled = p.nopes % 2 === 1;
+        const target = p.target ? " on " + (isMe(p.target) ? "you" : nameOf(v, p.target)) : "";
+        const wants = p.want ? " and " + (isMe(p.actor) ? "want " : "wants ") + cardInfo[p.want].name : "";
+
+        text = p.nopes === 0
+            ? nameOf(v, p.actor) + " played " + (p.type === "pair" || p.type === "triple" ? "a " : "") +
+              p.label + target + wants + "."
+            : nameOf(v, p.last) + " said Nope! " +
+              (cancelled ? "The card is cancelled." : "The card is back on.");
+
+        if (!v.eliminated && !isMe(p.last)) {
+            if (v.hand.some(c => c.type === "nope")) {
+                buttons.push(["Nope!", "nope", () =>
+                    doAction("play_nope", { p_room_id: roomId, p_nopes: p.nopes })]);
+            }
+            if (!p.i_passed) {
+                buttons.push([cancelled ? "Leave it cancelled" : "Let it happen", "", () =>
+                    doAction("pass_nope", { p_room_id: roomId, p_nopes: p.nopes })]);
+            }
+        }
+        if (!buttons.length && !v.eliminated) text += " Waiting for the others...";
+
+    } else if (mode(v) === "give") {
+        const card = v.hand[selected[0]];
+        text = card ? "Give " + card.name + " to " + nameOf(v, p.actor) + "?"
+            : nameOf(v, p.actor) + " wants a favor. Pick a card to give away.";
+        if (card) {
+            buttons.push(["Give card", "primary", () =>
+                doAction("give_card", { p_room_id: roomId, p_card_index: selected[0] })]);
         }
 
-    } catch (e) {
-        toast(e.message);
-        console.error("Game refresh error:", e);
+    } else if (mode(v) === "play" && selected.length) {
+        const card = v.hand[selected[0]];
+        const same = v.hand.filter(c => c.type === card.type).length;
+
+        if (selected.length === 1) {
+            const alone = playsAlone.includes(card.type);
+            text = alone ? cardInfo[card.type].description
+                : card.type === "nope" ? "Save this to cancel another player's card."
+                : card.type === "shield" ? "Keep this. It is used when you draw a bomb."
+                : "This card does nothing on its own.";
+            if (same > 1) text += " Or select a matching card for a pair.";
+            if (alone) buttons.push(["Play " + card.name, "primary", playSelected]);
+        } else if (selected.length === 2) {
+            text = "Pair: take a random card from a player." +
+                (same > 2 ? " Or add a third to name the card." : "");
+            buttons.push(["Play pair", "primary", playSelected]);
+        } else {
+            text = "Three of a kind: name the card you want from a player.";
+            buttons.push(["Play all three", "primary", playSelected]);
+        }
     }
+
+    $("bar").classList.toggle("on", !!text);
+    if ($("barText").textContent !== text) $("barText").textContent = text;
+
+    // Rebuild the buttons only when they change, so a tap is never lost
+    const key = JSON.stringify([buttons.map(b => b[0]), selected, p?.nopes, p?.label, p?.actor]);
+    if (key !== renderBar.key) {
+        renderBar.key = key;
+        $("barButtons").innerHTML = "";
+        buttons.forEach(([label, style, action]) => {
+            const b = document.createElement("button");
+            b.className = "btn " + style;
+            b.textContent = label;
+            b.addEventListener("click", action);
+            $("barButtons").appendChild(b);
+        });
+    }
+    $("barButtons").querySelectorAll("button").forEach(b => b.disabled = busy);
+}
+
+// COUNTDOWN FOR A NOPE
+let timerFrame = null;
+
+function startTimer(v) {
+    clearInterval(timerFrame);
+    const active = v.pending?.kind === "action";
+    $("timer").style.display = active ? "block" : "none";
+    if (!active) return;
+
+    const end = performance.now() + v.pending.ms_left;
+
+    const draw = () => {
+        const left = end - performance.now();
+        $("timer").style.transform = "scaleX(" + Math.max(0, Math.min(1, left / 7000)) + ")";
+
+        if (left <= -100) {
+            clearInterval(timerFrame);
+            refreshGame();
+        }
+    };
+
+    draw();
+    timerFrame = setInterval(draw, 100);
 }
 
 // PERFORM GAME ACTION
@@ -934,105 +1127,135 @@ async function doAction(fn, args) {
     if (busy) return;
 
     busy = true;
+    updateButtons(view);
 
     try {
-        const { data, error } = await db.rpc(fn, args);
+        const { error } = await db.rpc(fn, args);
 
         if (error) throw error;
 
-        if (data?.message) {
-            $("activity").textContent =
-                data.message + "\n" + $("activity").textContent;
-        }
-
-        await refreshGame();
+        selected = [];
+        tellOthers();
 
     } catch (e) {
         toast(e.message);
         console.error("Game action error:", e);
 
     } finally {
+        await refreshGame();
         busy = false;
-
-        if (view && $("game").style.display === "block") {
-            renderGame(view);
-        }
+        updateButtons(view);
     }
 }
 
-// CHOOSE WHO TO STEAL FROM (resolves to a user_id, or null if cancelled)
-function pickVictim(choices) {
+// CHOOSE FROM A LIST (resolves to the value, or null if cancelled)
+function pick(title, options) {
     return new Promise(resolve => {
-        const dialog = $("stealDialog");
+        const dialog = $("pickDialog");
         let picked = null;
 
-        $("stealChoices").innerHTML = "";
+        $("pickTitle").textContent = title;
+        $("pickOptions").innerHTML = "";
 
-        choices.forEach(p => {
+        options.forEach(o => {
             const b = document.createElement("button");
             b.className = "btn victim";
 
             const av = document.createElement("span");
             av.className = "avatar";
-            av.textContent = emojis[view.players.indexOf(p) % emojis.length];
+            av.textContent = o.emoji;
 
             const nm = document.createElement("span");
             nm.className = "player-name";
-            nm.textContent = p.display_name;
+            nm.textContent = o.label;
 
-            const count = document.createElement("span");
-            count.className = "small";
-            count.textContent = p.card_count + (p.card_count === 1 ? " card" : " cards");
+            const extra = document.createElement("span");
+            extra.className = "small";
+            extra.textContent = o.extra || "";
 
-            b.append(av, nm, count);
+            b.append(av, nm, extra);
             b.addEventListener("click", () => {
-                picked = p.user_id;
+                picked = o.value;
                 dialog.close();
             });
-            $("stealChoices").appendChild(b);
+            $("pickOptions").appendChild(b);
         });
 
-        $("stealCancel").onclick = () => dialog.close();
+        $("pickCancel").onclick = () => dialog.close();
         dialog.addEventListener("close", () => resolve(picked), { once: true });
         dialog.showModal();
     });
 }
 
-// PLAY CARD
-async function playCard(card, cardIndex) {
+// PLAY THE SELECTED CARDS
+async function playSelected() {
+    const indexes = [...selected];
+    const type = view.hand[indexes[0]].type;
     let target = null;
+    let wanted = null;
 
-    if (card.type === "steal") {
-        const choices = view.players.filter(p =>
-            p.user_id !== user.id &&
-            !p.eliminated &&
-            p.card_count > 0
-        );
+    if (indexes.length > 1 || type === "favor") {
+        const choices = view.players
+            .map((p, i) => ({
+                value: p.user_id,
+                label: p.display_name,
+                emoji: emojis[i % emojis.length],
+                extra: p.card_count + (p.card_count === 1 ? " card" : " cards"),
+                ok: !isMe(p.user_id) && !p.eliminated && p.card_count > 0
+            }))
+            .filter(o => o.ok);
 
         if (!choices.length) {
-            toast("No player has a card to steal.");
+            toast("No other player has any cards.");
             return;
         }
 
-        target = await pickVictim(choices);
-
+        target = await pick(type === "favor" && indexes.length === 1
+            ? "Ask who for a card?" : "Take from who?", choices);
         if (!target) return;
     }
 
-    // IMPORTANT: SQL expects p_card_index, not p_card_id.
-    await doAction("play_card", {
+    if (indexes.length === 3) {
+        wanted = await pick("Which card do you want?", cardOrder
+            .filter(t => t !== "bomb")
+            .map(t => ({ value: t, label: cardInfo[t].name, emoji: cardInfo[t].emoji })));
+        if (!wanted) return;
+    }
+
+    await doAction("play_cards", {
         p_room_id: roomId,
-        p_card_index: cardIndex,
-        p_target_user_id: target
+        p_card_indexes: indexes,
+        p_target_user_id: target,
+        p_wanted_type: wanted
     });
 }
 
+// HIDE THE BOMB
+function askBombPlace(v) {
+    $("bombSlider").max = v.deck_count;
+    $("bombSlider").value = Math.floor(v.deck_count / 2);
+    describeBombPlace();
+    $("bombDialog").showModal();
+}
+
+function describeBombPlace() {
+    const n = Number($("bombSlider").value);
+    const max = Number($("bombSlider").max);
+
+    $("bombPlace").textContent = n === 0 ? "On top, drawn next"
+        : n === max ? "At the very bottom"
+        : "Under " + n + (n === 1 ? " card" : " cards");
+}
+
+$("bombSlider").addEventListener("input", describeBombPlace);
+$("bombDialog").addEventListener("cancel", e => e.preventDefault());
+$("bombHide").addEventListener("click", () => doAction("place_bomb", {
+    p_room_id: roomId,
+    p_position: Number($("bombSlider").value)
+}));
+
 // DRAW CARD
-$("draw").addEventListener("click", () => {
-    doAction("draw_card", {
-        p_room_id: roomId
-    });
-});
+$("draw").addEventListener("click", () => doAction("draw_card", { p_room_id: roomId }));
 
 // BUTTON EVENTS
 $("create").addEventListener("click", createRoom);
