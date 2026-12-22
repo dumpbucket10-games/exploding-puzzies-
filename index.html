@@ -6,748 +6,548 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Exploding Puzzies 💥</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800;900&display=swap');
 
 :root {
- --pink:#ff63ad;
- --purple:#a879ff;
- --yellow:#ffe078;
- --cyan:#76f0e2;
- --dark:#171027;
- --panel:#261b3d;
- --muted:#b9aecb;
+ --pink:#ff63ad; --purple:#a879ff; --yellow:#ffe078;
+ --cyan:#76f0e2; --muted:#b9aecb;
 }
-
-* { box-sizing:border-box; }
-
-body {
- margin:0;
- min-height:100vh;
- padding:25px 16px;
- color:white;
- font-family:'Nunito',sans-serif;
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;padding:22px 14px;color:#fff;
+ font-family:Nunito,sans-serif;
  background:
- radial-gradient(ellipse at 15% 15%,#54245e 0%,transparent 35%),
- radial-gradient(ellipse at 85% 85%,#263d6a 0%,transparent 40%),
+ radial-gradient(ellipse at 12% 10%,#54245e 0%,transparent 35%),
+ radial-gradient(ellipse at 90% 90%,#263d6a 0%,transparent 40%),
  linear-gradient(135deg,#171027,#211334 55%,#111b35);
- display:flex;
- justify-content:center;
- align-items:center;
- overflow-x:hidden;
 }
-
-body:before,body:after {
- content:"";
- position:fixed;
- width:240px;height:240px;
- border-radius:50%;
- filter:blur(90px);
- opacity:.25;
- pointer-events:none;
+button,input{font:inherit}
+button{
+ border:0;border-radius:13px;padding:13px 16px;
+ font-weight:900;cursor:pointer;transition:.18s;
 }
-body:before { background:#ff4eae;top:-100px;right:-80px; }
-body:after { background:#6b65ff;bottom:-100px;left:-80px; }
-
-.container {
- width:100%;
- max-width:760px;
- position:relative;
- z-index:1;
+button:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.08)}
+button:disabled{opacity:.45;cursor:wait}
+.primary{background:linear-gradient(100deg,#ff65ac,#ff9a9e);color:#35132d}
+.secondary{background:linear-gradient(100deg,#7553b8,#9873e9);color:white}
+.yellow{background:linear-gradient(100deg,#ffe078,#ffbd69);color:#392333}
+.container{width:100%;max-width:1050px;margin:auto}
+header{text-align:center;margin:10px 0 24px}
+.logo{font:700 clamp(34px,7vw,58px)/1.05 Fredoka,sans-serif;letter-spacing:-2px}
+.logo b{color:var(--pink)}.logo span{color:var(--yellow)}
+.subtitle{color:#c8bddb;letter-spacing:1px;margin-top:8px}
+.panel{
+ background:linear-gradient(145deg,#302247ee,#211a36f5);
+ border:1px solid #ffffff20;border-radius:23px;padding:24px;
+ margin:14px 0;box-shadow:0 20px 60px #08051266;
+ backdrop-filter:blur(12px)
 }
-
-header { text-align:center;margin:15px 0 30px; }
-
-.logo {
- font-family:'Fredoka',sans-serif;
- font-weight:700;
- font-size:clamp(34px,8vw,60px);
- letter-spacing:-2px;
- line-height:1.1;
- text-shadow:0 5px 25px #ff63ad55;
+h2,h3{font-family:Fredoka,sans-serif;margin:0 0 10px}
+h2{font-size:27px}h3{font-size:20px}
+.muted,.small{color:var(--muted)}.small{font-size:12px}
+.center{text-align:center}
+label{display:block;font-size:12px;font-weight:900;margin:15px 0 7px}
+input{
+ width:100%;padding:14px;border:1px solid #ffffff25;
+ border-radius:12px;background:#171127;color:white;outline:none
 }
-
-.logo .puzzies { color:var(--yellow); }
-.logo .exploding { color:var(--pink); }
-
-.subtitle {
- color:#c8bddb;
- font-size:15px;
- margin-top:10px;
- letter-spacing:1px;
+input:focus{border-color:var(--pink)}
+.full{width:100%;margin-top:12px}
+#status{min-height:22px;text-align:center;color:var(--cyan);font-size:13px;margin:15px 0;overflow-wrap:anywhere}
+#lobby,#game,#finished{display:none}
+.codebox{background:#171127;border:1px dashed #ffe07866;border-radius:15px;padding:15px;text-align:center;margin:16px 0}
+.code{font:700 40px Fredoka,sans-serif;letter-spacing:8px;color:var(--yellow);margin:7px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.player-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin:12px 0}
+.player{background:#403052;border:1px solid #ffffff17;border-radius:13px;padding:12px;display:flex;gap:10px;align-items:center;min-width:0}
+.avatar{width:38px;height:38px;display:grid;place-items:center;background:linear-gradient(135deg,#ff73b8,#9873e9);border-radius:12px;font-size:21px;flex-shrink:0}
+.player-name{font-weight:900;overflow-wrap:anywhere}
+.tag{font-size:10px;color:var(--yellow);font-weight:900}
+.pill{background:#493365;color:var(--yellow);padding:6px 11px;border-radius:30px;font-size:12px;font-weight:900}
+.wait{padding:15px;background:#171127;border-radius:13px;text-align:center;color:#ddd}
+.game-layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px}
+.table-area{min-width:0}
+.turn-banner{background:#171127;border:1px solid #ffffff1a;border-radius:15px;padding:13px;margin-bottom:14px}
+.deck-area{display:flex;align-items:center;justify-content:center;gap:25px;min-height:195px;background:radial-gradient(ellipse,#55336d66,transparent 70%);border-radius:18px}
+.deck-card{
+ width:105px;height:150px;border-radius:16px;border:2px solid #ffffff80;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:9px;box-shadow:0 12px 30px #0006;font-size:39px;
+ background:linear-gradient(145deg,#ff65ac,#8055d8)
 }
-
-.card {
- background:linear-gradient(145deg,#302247eF,#211a36f5);
- border:1px solid #ffffff20;
- border-radius:25px;
- padding:30px;
- margin-bottom:20px;
- box-shadow:0 20px 60px #08051266;
- backdrop-filter:blur(15px);
+.deck-card.discard{background:linear-gradient(145deg,#ffe078,#ff8e69);color:#3a2531}
+.deck-card small{font-size:12px;font-weight:900}
+.deck-count{text-align:center;color:var(--muted);font-size:12px;margin-top:7px}
+.notice{padding:12px;border-radius:12px;background:#76f0e215;color:var(--cyan);font-size:13px;margin:12px 0}
+.hand{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-top:12px}
+.card{
+ min-height:150px;border-radius:16px;padding:13px;border:2px solid #ffffff38;
+ background:linear-gradient(145deg,#48305e,#29203e);color:white;text-align:left;
+ display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;
+ box-shadow:0 8px 18px #0003
 }
-
-h2 {
- font-family:'Fredoka',sans-serif;
- font-size:27px;
- margin:0 0 8px;
-}
-
-.description { color:var(--muted);margin:0 0 22px; }
-
-label {
- display:block;
- margin:17px 0 8px;
- font-size:13px;
- font-weight:800;
- color:#e7dff1;
-}
-
-input {
- width:100%;
- padding:15px 17px;
- border-radius:13px;
- border:1px solid #ffffff24;
- background:#171127;
- color:white;
- font-family:inherit;
- font-size:16px;
- outline:none;
- transition:.2s;
-}
-
-input:focus {
- border-color:var(--pink);
- box-shadow:0 0 0 3px #ff63ad22;
-}
-
-button {
- width:100%;
- padding:15px 18px;
- border:0;
- border-radius:14px;
- margin-top:14px;
- font-family:inherit;
- font-size:16px;
- font-weight:900;
- cursor:pointer;
- transition:transform .2s,box-shadow .2s,opacity .2s;
-}
-
-button:not(:disabled):hover {
- transform:translateY(-3px);
- box-shadow:0 10px 25px #0004;
-}
-
-button:active { transform:scale(.98); }
-button:disabled { opacity:.5;cursor:wait; }
-
-.primary {
- background:linear-gradient(100deg,#ff65ac,#ff9a9e);
- color:#35132d;
- box-shadow:0 7px 22px #ff63ad33;
-}
-
-.secondary {
- background:linear-gradient(100deg,#7553b8,#9873e9);
- color:white;
-}
-
-.yellow {
- background:linear-gradient(100deg,#ffe078,#ffbd69);
- color:#392333;
-}
-
-#status {
- min-height:22px;
- text-align:center;
- color:var(--cyan);
- font-size:13px;
- font-weight:800;
- margin:17px 0 0;
- overflow-wrap:anywhere;
-}
-
-.small {
- color:var(--muted);
- font-size:12px;
- text-align:center;
-}
-
-.separator {
- display:flex;
- align-items:center;
- gap:12px;
- color:#9486aa;
- font-size:12px;
- font-weight:900;
- margin:24px 0 5px;
-}
-.separator:before,.separator:after {
- content:"";height:1px;background:#ffffff20;flex:1;
-}
-
-#lobby,#game { display:none; }
-
-.room-code {
- font-family:'Fredoka',sans-serif;
- font-size:clamp(34px,8vw,48px);
- letter-spacing:9px;
- text-align:center;
- color:var(--yellow);
- font-weight:700;
- margin:15px 0;
- text-shadow:0 0 25px #ffe07855;
-}
-
-.code-panel {
- background:#171127;
- border:1px dashed #ffe07866;
- border-radius:17px;
- padding:16px;
- margin:20px 0;
-}
-
-.section-heading {
- display:flex;
- justify-content:space-between;
- align-items:center;
- gap:10px;
- margin:25px 0 12px;
-}
-
-.section-heading h3 {
- margin:0;
- font-family:'Fredoka',sans-serif;
- font-size:20px;
-}
-
-.count-pill {
- background:#493365;
- color:var(--yellow);
- padding:6px 12px;
- border-radius:30px;
- font-size:12px;
- font-weight:900;
-}
-
-.player-list {
- display:grid;
- grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
- gap:10px;
-}
-
-.player {
- display:flex;
- align-items:center;
- gap:12px;
- background:linear-gradient(120deg,#403052,#302440);
- border:1px solid #ffffff14;
- padding:14px;
- border-radius:15px;
- animation:pop .35s ease both;
- min-width:0;
-}
-
-.avatar {
- width:40px;height:40px;
- display:grid;place-items:center;
- flex-shrink:0;
- background:linear-gradient(135deg,#ff73b8,#a879ff);
- border-radius:13px;
- font-size:22px;
-}
-
-.player-name {
- font-weight:900;
- overflow-wrap:anywhere;
-}
-
-.host {
- display:block;
- color:var(--yellow);
- font-size:10px;
- letter-spacing:1px;
- font-weight:900;
-}
-
-.waiting {
- margin-top:22px;
- text-align:center;
- background:#171127;
- padding:18px;
- border-radius:15px;
- color:#d5c9e6;
- font-weight:800;
-}
-
-.pulse {
- display:inline-block;
- width:8px;height:8px;
- background:var(--cyan);
- border-radius:50%;
- margin-right:8px;
- animation:pulse 1.2s infinite;
-}
-
-#game {
- text-align:center;
- overflow:hidden;
-}
-
-.game-banner {
- display:inline-block;
- padding:7px 15px;
- background:#ff63ad20;
- color:#ff91c4;
- border:1px solid #ff63ad55;
- border-radius:30px;
- font-size:12px;
- font-weight:900;
- letter-spacing:2px;
- margin-bottom:20px;
-}
-
-.game-title {
- font-family:'Fredoka',sans-serif;
- font-size:clamp(38px,9vw,65px);
- line-height:1;
- margin:5px 0 15px;
- color:var(--yellow);
- text-shadow:0 0 30px #ffb84c44;
-}
-
-.deck {
- display:flex;
- justify-content:center;
- align-items:center;
- margin:35px auto;
- min-height:180px;
-}
-
-.play-card {
- width:112px;
- height:165px;
- border-radius:17px;
- border:3px solid #ffffffaa;
- background:linear-gradient(145deg,#ff65ac,#8055d8);
- box-shadow:0 12px 30px #0006;
- display:grid;
- place-items:center;
- font-size:55px;
- transform:rotate(-8deg);
- animation:float 3s ease-in-out infinite;
-}
-
-.play-card:nth-child(2) {
- transform:rotate(7deg) translateX(-12px);
- background:linear-gradient(145deg,#ffe078,#ff8e69);
- animation-delay:.4s;
-}
-
-.play-card:nth-child(3) {
- transform:rotate(17deg) translateX(-24px);
- background:linear-gradient(145deg,#76f0e2,#5b81dc);
- animation-delay:.8s;
-}
-
-.game-message {
- color:#d5c9e6;
- font-size:15px;
- line-height:1.7;
-}
-
-#gameStatus {
- color:var(--cyan);
- font-weight:900;
- margin-top:20px;
-}
-
-@keyframes pulse {
- 50% { opacity:.35;transform:scale(.8); }
-}
-@keyframes float {
- 50% { translate:0 -12px; }
-}
-@keyframes pop {
- from { opacity:0;transform:scale(.92); }
- to { opacity:1;transform:scale(1); }
-}
-
-@media(max-width:500px) {
- .card { padding:22px 18px; }
- .player-list { grid-template-columns:1fr; }
+.card .emoji{font-size:31px}
+.card strong{font:600 16px Fredoka,sans-serif}
+.card small{font-size:11px;color:#ded3ec;line-height:1.35}
+.card.playable{cursor:pointer}
+.card.playable:hover{border-color:var(--yellow);transform:translateY(-5px)}
+.card:disabled{opacity:.55;cursor:not-allowed}
+.sidebar{background:#171127;border-radius:17px;padding:15px;align-self:start}
+.sidebar .player{margin:8px 0;padding:9px;background:#302440}
+.sidebar .player.active{border-color:var(--cyan);box-shadow:0 0 0 1px #76f0e255}
+.sidebar .player.dead{opacity:.38;filter:grayscale(1)}
+.log{font-size:12px;color:#d4c9e2;line-height:1.55;max-height:160px;overflow:auto;white-space:pre-wrap}
+#preview{background:#443052;border:1px solid #ffe07866;padding:12px;border-radius:12px;margin:12px 0;display:none}
+.winner{font:700 clamp(40px,9vw,70px) Fredoka,sans-serif;color:var(--yellow);text-align:center}
+@media(max-width:760px){
+ .game-layout{grid-template-columns:1fr}
+ .sidebar{order:2}
+ .panel{padding:18px}
+ .deck-card{width:90px;height:130px}
 }
 </style>
 </head>
-
 <body>
 <div class="container">
 
 <header>
- <div class="logo">
-  <span class="exploding">💥 EXPLODING</span><br>
-  <span class="puzzies">PUZZIES</span>
- </div>
+ <div class="logo">💥 <b>EXPLODING</b> <span>PUZZIES</span></div>
  <div class="subtitle">Gather your friends. Prepare for chaos.</div>
 </header>
 
-<!-- HOME -->
-<section class="card" id="home">
+<section class="panel" id="home">
  <h2>🎮 Enter the madness!</h2>
- <p class="description">Create a private room or join your friends.</p>
+ <p class="muted">Create a private room or join your friends.</p>
 
- <label for="name">YOUR PLAYER NAME</label>
+ <label for="name">PLAYER NAME</label>
  <input id="name" maxlength="20" placeholder="What should we call you?">
+ <button class="primary full" id="create">✨ Create private room</button>
 
- <button class="primary" id="create">✨ Create private room</button>
-
- <div class="separator">OR JOIN YOUR FRIENDS</div>
-
- <label for="code">ROOM INVITATION CODE</label>
- <input id="code" maxlength="6" placeholder="ABC123">
-
- <button class="secondary" id="join">🚀 Join room</button>
+ <p class="center muted">— OR JOIN YOUR FRIENDS —</p>
+ <label for="codeInput">ROOM INVITATION CODE</label>
+ <input id="codeInput" maxlength="6" placeholder="ABC123">
+ <button class="secondary full" id="join">🚀 Join room</button>
 
  <p id="status">Connecting...</p>
- <p class="small">🔒 Private rooms · No password required</p>
+ <p class="small center">Private rooms · Guest sign-in · No password required</p>
 </section>
 
-<!-- LOBBY -->
-<section class="card" id="lobby">
- <h2>🎉 The party is gathering!</h2>
- <p class="description">Invite your friends using this room code.</p>
-
- <div class="code-panel">
-  <p class="small">YOUR INVITATION CODE</p>
-  <div class="room-code" id="roomCode">------</div>
-  <button class="yellow" id="copy">📋 Copy invitation code</button>
+<section class="panel" id="lobby">
+ <div class="row">
+  <div><h2>🎉 The party is gathering!</h2><p class="muted">Invite your friends to join.</p></div>
+  <span class="pill" id="lobbyCount">0 PLAYERS</span>
  </div>
 
- <div class="section-heading">
+ <div class="codebox">
+  <div class="small">INVITATION CODE</div>
+  <div class="code" id="roomCode">------</div>
+  <button class="yellow" id="copy">📋 Copy code</button>
+ </div>
+
+ <div class="row">
   <h3>👾 Players</h3>
-  <span class="count-pill" id="count">0 PLAYERS</span>
+  <span class="small" id="lobbyState">Waiting for players</span>
  </div>
-
- <div class="player-list" id="players"></div>
-
- <div id="hostControls" style="display:none">
-  <button class="primary" id="start">💥 START GAME</button>
-  <p class="small">You're the host. Start when your friends are ready!</p>
- </div>
-
- <div class="waiting" id="waiting">
-  <span class="pulse"></span>Waiting for the host to start the game...
- </div>
-
- <p class="small" id="lobbyMessage"></p>
+ <div class="player-grid" id="lobbyPlayers"></div>
+ <button class="primary full" id="start" style="display:none">💥 START GAME</button>
+ <div class="wait" id="waiting">⏳ Waiting for the host to start the game...</div>
+ <p class="small center" id="lobbyError"></p>
 </section>
 
-<!-- GAME SCREEN -->
-<section class="card" id="game">
- <div class="game-banner">🔥 GAME IN PROGRESS 🔥</div>
- <div class="game-title">LET THE<br>CHAOS BEGIN!</div>
- <p class="game-message">
-  The room has started! Your friends are in.<br>
-  The next step is to build the actual card game.
- </p>
-
- <div class="deck">
-  <div class="play-card">💣</div>
-  <div class="play-card">🃏</div>
-  <div class="play-card">🐱</div>
+<section class="panel" id="game">
+ <div class="row">
+  <div><h2>💥 Exploding Puzzies</h2><div class="small">Room <span id="gameCode"></span></div></div>
+  <span class="pill" id="turnNumber">TURN 1</span>
  </div>
 
- <p class="game-message">Room code: <strong id="gameRoomCode"></strong></p>
- <p id="gameStatus">All players are connected.</p>
+ <div class="game-layout">
+  <div class="table-area">
+   <div class="turn-banner" id="turnBanner">Loading game...</div>
+
+   <div class="deck-area">
+    <div>
+     <button class="deck-card" id="draw" title="Draw a card">💥<small>DRAW</small></button>
+     <div class="deck-count"><span id="deckCount">0</span> cards left</div>
+    </div>
+    <div class="deck-card discard" id="discardCard">🃏<small>DISCARD</small></div>
+   </div>
+
+   <div id="preview"></div>
+   <div class="notice" id="gameNotice">Your hand is private. Other players cannot see your cards.</div>
+
+   <div class="row">
+    <h3>🃏 Your hand</h3>
+    <span class="pill" id="handCount">0 CARDS</span>
+   </div>
+   <div class="hand" id="hand"></div>
+   <p class="small">Play an action card, or draw a card to end your turn. Safety Shields are used automatically against bombs.</p>
+  </div>
+
+  <aside class="sidebar">
+   <h3>Players</h3>
+   <div id="gamePlayers"></div>
+   <hr style="border-color:#ffffff20">
+   <h3>Game activity</h3>
+   <div class="log" id="activity">The game has begun!</div>
+  </aside>
+ </div>
+</section>
+
+<section class="panel center" id="finished">
+ <div class="winner" id="winnerTitle">🏆 Winner!</div>
+ <p class="muted" id="winnerMessage"></p>
+ <p class="small">Start a new room for another round.</p>
+ <button class="secondary" onclick="location.reload()">Back to home</button>
 </section>
 
 </div>
 
 <script>
-const SUPABASE_URL =
- "https://qoomgwlregkvpknwdmfk.supabase.co";
-
-const SUPABASE_KEY =
- "sb_publishable_qT2qhr_CIijnsBX_TszMlA_4cnomtV8";
-
-const db = window.supabase.createClient(
- SUPABASE_URL,
- SUPABASE_KEY
-);
-
-let currentRoomId = null;
-let currentRoomCode = null;
-let currentUser = null;
-let channel = null;
-let isHost = false;
-let currentRoomStatus = "waiting";
+const SUPABASE_URL = "https://qoomgwlregkvpknwdmfk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_qT2qhr_CIijnsBX_TszMlA_4cnomtV8";
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 const $ = id => document.getElementById(id);
+let user=null,roomId=null,roomCode=null,channel=null,pollTimer=null;
+let view=null,busy=false,isHost=false;
+const emojis=["🐱","🦊","🐸","🐼","🐙","🦄","🐵","🐧","🐹","🐯"];
 
-function status(message,error=false) {
- $("status").textContent = message;
- $("status").style.color = error ? "#ff8b8b" : "#76f0e2";
+function setStatus(message,error=false){
+ $("status").textContent=message;
+ $("status").style.color=error?"#ff9292":"#76f0e2";
 }
-
-async function login() {
- const {data,error} = await db.auth.getSession();
- if(error) throw error;
-
- if(data.session) {
-  currentUser = data.session.user;
-  return;
- }
-
- const result = await db.auth.signInAnonymously();
- if(result.error) throw result.error;
- currentUser = result.data.user;
+function show(id){
+ ["home","lobby","game","finished"].forEach(x=>{
+  $(x).style.display=x===id?"block":"none";
+ });
 }
-
-function playerName() {
- const value = $("name").value.trim();
- if(!value || value.length > 20) {
-  throw new Error("Enter a name between 1 and 20 characters.");
- }
- return value;
+async function login(){
+ const {data,error}=await db.auth.getSession();
+ if(error)throw error;
+ if(data.session){user=data.session.user;return;}
+ const result=await db.auth.signInAnonymously();
+ if(result.error)throw result.error;
+ user=result.data.user;
 }
-
-async function createRoom() {
- try {
-  $("create").disabled = true;
-  status("✨ Creating your room...");
-  const name = playerName();
+function playerName(){
+ const n=$("name").value.trim();
+ if(!n||n.length>20)throw Error("Enter a name between 1 and 20 characters.");
+ return n;
+}
+async function createRoom(){
+ try{
+  $("create").disabled=true;
+  setStatus("Creating your room...");
   await login();
-
-  const {data,error} = await db.rpc("create_room",{
-   p_display_name:name
-  });
-
-  if(error) throw error;
-
-  const room = Array.isArray(data) ? data[0] : data;
-  if(!room || !room.room_id || !room.room_code) {
-   throw new Error("Room details were not returned.");
-  }
-
-  await openLobby(room.room_id,room.room_code);
- } catch(error) {
-  status(error.message,true);
- } finally {
-  $("create").disabled = false;
- }
+  const {data,error}=await db.rpc("create_room",{p_display_name:playerName()});
+  if(error)throw error;
+  const r=Array.isArray(data)?data[0]:data;
+  if(!r?.room_id||!r?.room_code)throw Error("Room details were not returned.");
+  await enterRoom(r.room_id,r.room_code);
+ }catch(e){setStatus(e.message,true);}
+ finally{$("create").disabled=false;}
 }
-
-async function joinRoom() {
- try {
-  $("join").disabled = true;
-  status("🚀 Joining room...");
-  const name = playerName();
-  const code = $("code").value.trim().toUpperCase();
-
-  if(!/^[A-Z0-9]{6}$/.test(code)) {
-   throw new Error("Enter a valid six-character room code.");
-  }
-
+async function joinRoom(){
+ try{
+  $("join").disabled=true;
+  setStatus("Joining room...");
   await login();
-
-  const {data,error} = await db.rpc("join_room",{
-   p_room_code:code,
-   p_display_name:name
+  const c=$("codeInput").value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(c))throw Error("Enter a valid six-character room code.");
+  const {data,error}=await db.rpc("join_room",{
+   p_room_code:c,p_display_name:playerName()
   });
-
-  if(error) throw error;
-
-  await openLobby(data,code);
- } catch(error) {
-  status(error.message,true);
- } finally {
-  $("join").disabled = false;
- }
+  if(error)throw error;
+  await enterRoom(data,c);
+ }catch(e){setStatus(e.message,true);}
+ finally{$("join").disabled=false;}
 }
+async function enterRoom(id,code){
+ roomId=id;roomCode=code;
+ $("roomCode").textContent=code;
+ $("gameCode").textContent=code;
+ show("lobby");
 
-async function openLobby(roomId,code) {
- currentRoomId = roomId;
- currentRoomCode = code;
-
- $("roomCode").textContent = code;
- $("home").style.display = "none";
- $("lobby").style.display = "block";
- $("game").style.display = "none";
-
- if(channel) {
-  await db.removeChannel(channel);
-  channel = null;
- }
-
+ if(channel){await db.removeChannel(channel);channel=null;}
  await refreshLobby();
 
- channel = db.channel("room-"+roomId)
+ channel=db.channel("puzzies-"+id)
   .on("postgres_changes",{
-   event:"*",
-   schema:"public",
-   table:"room_players",
-   filter:"room_id=eq."+roomId
-  },()=>{
-   refreshPlayers().catch(error=>{
-    $("lobbyMessage").textContent = error.message;
-   });
-  })
+   event:"*",schema:"public",table:"room_players",
+   filter:"room_id=eq."+id
+  },()=>refreshLobby().catch(showError))
   .on("postgres_changes",{
-   event:"UPDATE",
-   schema:"public",
-   table:"rooms",
-   filter:"id=eq."+roomId
-  },()=>{
-   refreshRoom().catch(error=>{
-    $("lobbyMessage").textContent = error.message;
-   });
-  })
+   event:"*",schema:"public",table:"rooms",
+   filter:"id=eq."+id
+  },()=>refreshLobby().catch(showError))
   .subscribe();
 
+ if(pollTimer)clearInterval(pollTimer);
+ pollTimer=setInterval(()=>{
+  if(roomId)refreshLobby().catch(()=>{});
+ },3500);
 }
+function showError(e){$("lobbyError").textContent=e.message||String(e);}
+async function refreshLobby(){
+ if(!roomId)return;
 
-async function refreshLobby() {
- await refreshRoom();
- await refreshPlayers();
-}
+ const {data:room,error}=await db.from("rooms")
+  .select("host_id,status").eq("id",roomId).maybeSingle();
+ if(error)throw error;
+ if(!room)throw Error("Room not found.");
 
-async function refreshRoom() {
- if(!currentRoomId) return;
+ isHost=user.id===room.host_id;
 
- const {data:room,error} = await db
-  .from("rooms")
-  .select("host_id,status")
-  .eq("id",currentRoomId)
-  .maybeSingle();
+ const {data:players,error:pe}=await db.from("room_players")
+  .select("user_id,display_name").eq("room_id",roomId).order("joined_at");
+ if(pe)throw pe;
 
- if(error) throw error;
- if(!room) throw new Error("Room no longer exists.");
+ $("lobbyPlayers").innerHTML="";
+ players.forEach((p,i)=>{
+  const el=document.createElement("div");
+  el.className="player";
+  const av=document.createElement("div");
+  av.className="avatar";
+  av.textContent=emojis[i%emojis.length];
 
- isHost = room.host_id === currentUser.id;
- currentRoomStatus = room.status;
+  const info=document.createElement("div");
+  const nm=document.createElement("div");
+  nm.className="player-name";
+  nm.textContent=p.display_name;
+  info.appendChild(nm);
 
- $("hostControls").style.display =
-  isHost && room.status === "waiting" ? "block" : "none";
-
- $("waiting").style.display =
-  !isHost && room.status === "waiting" ? "block" : "none";
-
- if(room.status === "playing") {
-  showGame();
- } else if(room.status === "finished") {
-  $("lobbyMessage").textContent = "This game has finished.";
- }
-}
-
-async function refreshPlayers() {
- if(!currentRoomId) return;
-
- const {data:players,error} = await db
-  .from("room_players")
-  .select("user_id,display_name")
-  .eq("room_id",currentRoomId)
-  .order("joined_at");
-
- if(error) throw error;
-
- $("players").innerHTML = "";
-
- const emojis = ["🐱","🦊","🐸","🐼","🐙","🦄","🐵","🐧"];
-
- players.forEach((player,index)=>{
-  const item = document.createElement("div");
-  item.className = "player";
-
-  const avatar = document.createElement("div");
-  avatar.className = "avatar";
-  avatar.textContent = emojis[index % emojis.length];
-
-  const details = document.createElement("div");
-  const name = document.createElement("div");
-  name.className = "player-name";
-  name.textContent = player.display_name;
-
-  details.appendChild(name);
-
-  if(player.user_id === currentUser.id) {
-   const you = document.createElement("span");
-   you.className = "host";
-   you.textContent = "YOU";
-   details.appendChild(you);
+  if(p.user_id===room.host_id){
+   const tag=document.createElement("div");
+   tag.className="tag";
+   tag.textContent="👑 HOST";
+   info.appendChild(tag);
   }
-
-  if(player.user_id === $("players").dataset.hostId) {
-   const host = document.createElement("span");
-   host.className = "host";
-   host.textContent = "ROOM HOST";
-   details.appendChild(host);
-  }
-
-  item.appendChild(avatar);
-  item.appendChild(details);
-  $("players").appendChild(item);
+  el.append(av,info);
+  $("lobbyPlayers").appendChild(el);
  });
 
- $("count").textContent =
-  players.length + (players.length === 1 ? " PLAYER" : " PLAYERS");
-}
+ $("lobbyCount").textContent=players.length+
+  (players.length===1?" PLAYER":" PLAYERS");
 
-async function startGame() {
- try {
-  if(!isHost) throw new Error("Only the host can start the game.");
+ $("start").style.display=isHost&&room.status==="waiting"?"block":"none";
+ $("waiting").style.display=!isHost&&room.status==="waiting"?"block":"none";
+ $("lobbyState").textContent=room.status==="waiting"?"Waiting for host":room.status.toUpperCase();
 
-  $("start").disabled = true;
-  $("start").textContent = "STARTING...";
-
-  const {error} = await db.rpc("start_room",{
-   p_room_id:currentRoomId
-  });
-
-  if(error) throw error;
-
-  await refreshRoom();
- } catch(error) {
-  $("lobbyMessage").textContent = error.message;
- } finally {
-  $("start").disabled = false;
-  $("start").textContent = "💥 START GAME";
+ if(room.status==="playing"||room.status==="finished"){
+  await loadGame();
  }
 }
+async function startGame(){
+ try{
+  $("start").disabled=true;
+  $("start").textContent="STARTING...";
+  const {error}=await db.rpc("start_game",{p_room_id:roomId});
+  if(error)throw error;
+  await loadGame();
+ }catch(e){$("lobbyError").textContent=e.message;}
+ finally{
+  $("start").disabled=false;
+  $("start").textContent="💥 START GAME";
+ }
+}
+async function getView(){
+ const {data,error}=await db.rpc("game_view",{p_room_id:roomId});
+ if(error)throw error;
+ return data;
+}
+async function loadGame(){
+ const v=await getView();
+ view=v;
+ if(v.room_status==="finished"){renderFinished(v);return;}
+ if(v.room_status!=="playing")return;
+ show("game");
+ renderGame(v);
+}
+function renderFinished(v){
+ show("finished");
+ const winner=v.players.find(p=>p.user_id===v.winner_id);
+ $("winnerTitle").textContent=winner?"🏆 "+winner.display_name+" WINS!":"🏆 GAME OVER";
+ $("winnerMessage").textContent="Congratulations! The last player standing wins Exploding Puzzies.";
+}
+function renderGame(v){
+ $("turnNumber").textContent="TURN "+v.turn_number;
+ $("deckCount").textContent=v.deck_count;
 
-function showGame() {
- $("home").style.display = "none";
- $("lobby").style.display = "none";
- $("game").style.display = "block";
- $("gameRoomCode").textContent = currentRoomCode;
- $("gameStatus").textContent = "Game started! Waiting for the next update...";
+ const active=v.players.find(p=>p.user_id===v.current_turn);
+ $("turnBanner").textContent=v.eliminated
+  ?"💀 You have been eliminated. Watch the game!"
+  :v.is_my_turn
+   ?"✨ YOUR TURN — play a card or draw!"
+   :(active?active.display_name+"'s turn":"Waiting for next turn");
+
+ $("draw").disabled=!v.is_my_turn||busy||v.eliminated||v.deck_count===0;
+ $("draw").style.opacity=v.is_my_turn?"1":".45";
+
+ $("hand").innerHTML="";
+ $("handCount").textContent=v.hand.length+" CARDS";
+
+ v.hand.forEach(card=>{
+  const b=document.createElement("button");
+  const playable=v.is_my_turn&&!v.eliminated&&
+   !["shield","bomb"].includes(card.type);
+
+  b.className="card"+(playable?" playable":"");
+  b.disabled=!playable||busy;
+
+  const em=document.createElement("span");
+  em.className="emoji";em.textContent=card.emoji;
+
+  const title=document.createElement("strong");
+  title.textContent=card.name;
+
+  const desc=document.createElement("small");
+  desc.textContent=card.description||"";
+
+  b.append(em,title,desc);
+  b.addEventListener("click",()=>playCard(card));
+  $("hand").appendChild(b);
+ });
+
+ const top=v.discard_top;
+ $("discardCard").innerHTML=top
+  ?top.emoji+"<small>"+escapeText(top.name)+"</small>"
+  :"🃏<small>DISCARD</small>";
+
+ $("preview").style.display=v.preview?.length?"block":"none";
+ if(v.preview?.length){
+  $("preview").textContent="🔮 Upcoming cards: "+
+   v.preview.map(c=>c.emoji+" "+c.name).join(" · ");
+ }
+
+ $("gamePlayers").innerHTML="";
+ v.players.forEach((p,i)=>{
+  const el=document.createElement("div");
+  el.className="player"+
+   (p.user_id===v.current_turn?" active":"")+
+   (p.eliminated?" dead":"");
+
+  const av=document.createElement("div");
+  av.className="avatar";
+  av.textContent=emojis[i%emojis.length];
+
+  const info=document.createElement("div");
+  const nm=document.createElement("div");
+  nm.className="player-name";
+  nm.textContent=p.display_name;
+
+  const sub=document.createElement("div");
+  sub.className="small";
+  sub.textContent=p.eliminated?"ELIMINATED":
+   p.card_count+" cards"+(p.user_id===v.current_turn?" · TURN":"");
+
+  info.append(nm,sub);
+  el.append(av,info);
+  $("gamePlayers").appendChild(el);
+ });
+
+ if(v.eliminated){
+  $("gameNotice").textContent="💀 You are out! You can watch the remaining players.";
+ }else if(v.is_my_turn){
+  $("gameNotice").textContent=v.pending_draw>0
+   ?"⚡ Double Trouble! Draw two cards."
+   :"It's your turn. Play an action or draw a card.";
+ }else{
+  $("gameNotice").textContent="Your hand is private. Other players cannot see your cards.";
+ }
+}
+function escapeText(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+async function refreshGame(){
+ if(!roomId)return;
+ try{
+  const v=await getView();
+  view=v;
+  if(v.room_status==="finished")renderFinished(v);
+  else if(v.room_status==="playing"){show("game");renderGame(v);}
+ }catch(e){$("gameNotice").textContent=e.message;}
+}
+async function doAction(fn,args){
+ if(busy)return;
+ busy=true;
+ try{
+  const {data,error}=await db.rpc(fn,args);
+  if(error)throw error;
+  if(data?.message){
+   $("activity").textContent=data.message+"\n"+$("activity").textContent;
+  }
+  await refreshGame();
+ }catch(e){$("gameNotice").textContent=e.message;}
+ finally{
+  busy=false;
+  if(view&&$("game").style.display==="block")renderGame(view);
+ }
+}
+async function playCard(card){
+ let target=null;
+
+ if(card.type==="steal"){
+  const choices=view.players.filter(p=>
+   p.user_id!==user.id&&!p.eliminated&&p.card_count>0
+  );
+  if(!choices.length){
+   $("gameNotice").textContent="No player has a card to steal.";
+   return;
+  }
+
+  const chosen=prompt(
+   "Enter the exact name of the player to steal from:\n"+
+   choices.map(p=>p.display_name).join("\n")
+  );
+  if(chosen===null)return;
+
+  const found=choices.find(p=>
+   p.display_name.toLowerCase()===chosen.trim().toLowerCase()
+  );
+  if(!found){
+   $("gameNotice").textContent="Player name not found. Try again.";
+   return;
+  }
+  target=found.user_id;
+ }
+
+ await doAction("play_card",{
+  p_room_id:roomId,
+  p_card_id:card.id,
+  p_target_user_id:target
+ });
 }
 
+$("draw").addEventListener("click",()=>{
+ doAction("draw_card",{p_room_id:roomId});
+});
 $("create").addEventListener("click",createRoom);
 $("join").addEventListener("click",joinRoom);
 $("start").addEventListener("click",startGame);
 
-$("code").addEventListener("input",()=>{
- $("code").value = $("code").value
+$("codeInput").addEventListener("input",()=>{
+ $("codeInput").value=$("codeInput").value
   .toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
 });
 
 $("copy").addEventListener("click",async()=>{
- try {
-  await navigator.clipboard.writeText(currentRoomCode);
-  $("copy").textContent = "✅ Copied!";
- } catch {
-  alert("Your room code is "+currentRoomCode);
+ try{
+  await navigator.clipboard.writeText(roomCode);
+  $("copy").textContent="✅ Copied!";
+ }catch{
+  alert("Room code: "+roomCode);
  }
 });
 
 (async()=>{
- try {
+ try{
   await login();
-  status("✨ Connected! Create a room or join friends.");
- } catch(error) {
-  status("Connection error: "+error.message,true);
+  setStatus("✨ Connected! Create a room or join friends.");
+ }catch(e){
+  setStatus("Connection error: "+e.message,true);
  }
 })();
 </script>
